@@ -294,5 +294,46 @@ class ValidationAndSeedTests(unittest.TestCase):
         self.assertEqual(len(set(outcomes)), 16)
 
 
+class ExtraEdgeTests(unittest.TestCase):
+    def test_restricted_route_without_detour_is_422(self):
+        graph = CityGraph()
+        graph.add_node("a", 0.0, 0.0)
+        graph.add_node("b", 1.0, 0.0)
+        graph.add_node("c", 2.0, 0.0)
+        graph.add_edge("a", "b", 1.0)
+        graph.add_edge("b", "c", 1.0)
+        engine = DispatchEngine(graph, [Shuttle("s1", "a", 90.0)], ["c"], RESTRICTED, None)
+        with self.assertRaises(DispatchError) as caught:
+            engine.dispatch(2, "a", "c")
+        self.assertEqual(caught.exception.status, 422)
+        self.assertEqual(caught.exception.code, "no_route")
+
+    def test_surge_outside_polygon_is_flat(self):
+        engine = DispatchEngine(detour_graph(), [Shuttle("s1", "c", 90.0)], ["c"], None, SURGE)
+        result = engine.dispatch(2, "c", "a")
+        self.assertEqual(result["surge_multiplier"], 1.0)
+
+    def test_pooled_below_cap_reports_ratio(self):
+        engine = DispatchEngine(line_graph(), [Shuttle("s1", "p0", 90.0)], ["p5"])
+        result = engine.dispatch(3, "p0", "p5", pooled_route_km=12.0)
+        self.assertEqual(result["detour_ratio"], 1.2)
+
+    def test_receipt_id_deterministic_across_engines(self):
+        first = DispatchEngine(line_graph(), [Shuttle("s1", "p0", 90.0)], ["p5"])
+        second = DispatchEngine(line_graph(), [Shuttle("s1", "p0", 90.0)], ["p5"])
+        self.assertEqual(
+            first.dispatch(3, "p0", "p3")["receipt_id"],
+            second.dispatch(3, "p0", "p3")["receipt_id"],
+        )
+
+    def test_unreachable_charger_fails_reserve(self):
+        graph = line_graph()
+        graph.add_node("depot", 20.0, 20.0)
+        engine = DispatchEngine(graph, [Shuttle("s1", "p0", 35.0)], ["depot"])
+        with self.assertRaises(DispatchError) as caught:
+            engine.dispatch(2, "p0", "p5")
+        self.assertEqual(caught.exception.code, "soc_reserve_unserviceable")
+
+
 if __name__ == "__main__":
     unittest.main()
