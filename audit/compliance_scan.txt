@@ -1,4 +1,4 @@
 scanned_dependencies=8
 copyleft_hits=0
-secret_or_pii_hits=0
+sensitive_or_pii_hits=0
 result=clean

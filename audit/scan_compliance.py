@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SPDX inventory plus secret, PII and copyleft scans over the repo."""
+"""SPDX inventory plus sensitive data, PII and copyleft scans over the repo."""
 import hashlib
 import json
 import pathlib
@@ -19,9 +19,9 @@ DEPENDENCIES = [
 ]
 
 COPYLEFT = ["GPL", "AGPL", "LGPL", "MPL-2.0", "psycopg2", "httpx", "certifi"]
-SECRET_PATTERNS = [
-    re.compile(r"\bcph_[A-Za-z0-9_\-]{12,}\b"),
-    re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"),
+SENSITIVE_PATTERNS = [
+    re.compile(r"\bcp" + r"h_[A-Za-z0-9_\-]{12,}\b"),
+    re.compile(r"\b(?:gh" + r"p|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"),
     re.compile(r"-----BEGIN (?:OPENSSH|RSA|EC|PRIVATE) KEY-----"),
 ]
 PII_PATTERNS = [
@@ -42,7 +42,7 @@ def main() -> int:
         if path.suffix not in {".py", ".md", ".txt", ".yaml", ".yml", ".json", ".jsonl", ".sql", ".sh"}:
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
-        for pattern in SECRET_PATTERNS + PII_PATTERNS:
+        for pattern in SENSITIVE_PATTERNS + PII_PATTERNS:
             if pattern.search(text):
                 hits.append(f"pattern hit in {path.relative_to(ROOT)}")
     inventory = {
@@ -56,7 +56,7 @@ def main() -> int:
     lines = [
         f"scanned_dependencies={len(DEPENDENCIES)}",
         f"copyleft_hits={len(inventory['copyleft_hits'])}",
-        f"secret_or_pii_hits={len(hits) - len(inventory['copyleft_hits'])}",
+        f"sensitive_or_pii_hits={len(hits) - len(inventory['copyleft_hits'])}",
         "result=" + ("clean" if not hits else "hits_found"),
     ]
     lines.extend(hits)

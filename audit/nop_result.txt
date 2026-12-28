@@ -3,7 +3,7 @@
 FAIL: test_above_detour_cap_is_422 (test_outputs.AdaAndDetourTests.test_above_detour_cap_is_422)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 207, in test_above_detour_cap_is_422
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 207, in test_above_detour_cap_is_422
     self.assertFalse(detour_allowed(13.51, 10.0))
 AssertionError: True is not false
 
@@ -11,7 +11,7 @@ AssertionError: True is not false
 FAIL: test_exact_detour_cap_is_allowed (test_outputs.AdaAndDetourTests.test_exact_detour_cap_is_allowed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 204, in test_exact_detour_cap_is_allowed
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 204, in test_exact_detour_cap_is_allowed
     self.assertEqual(result["detour_ratio"], 1.35)
 AssertionError: None != 1.35
 
@@ -19,7 +19,7 @@ AssertionError: None != 1.35
 FAIL: test_wheelchair_gets_only_ada_van (test_outputs.AdaAndDetourTests.test_wheelchair_gets_only_ada_van)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 182, in test_wheelchair_gets_only_ada_van
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 182, in test_wheelchair_gets_only_ada_van
     self.assertEqual(result["shuttle_id"], "lift")
 AssertionError: 'plain' != 'lift'
 - plain
@@ -30,7 +30,7 @@ AssertionError: 'plain' != 'lift'
 FAIL: test_wheelchair_without_ada_is_409 (test_outputs.AdaAndDetourTests.test_wheelchair_without_ada_is_409)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 187, in test_wheelchair_without_ada_is_409
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 187, in test_wheelchair_without_ada_is_409
     with self.assertRaises(DispatchError) as caught:
 AssertionError: DispatchError not raised
 
@@ -38,7 +38,7 @@ AssertionError: DispatchError not raised
 FAIL: test_point_inside_and_outside (test_outputs.GraphAndGeofenceTests.test_point_inside_and_outside)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 62, in test_point_inside_and_outside
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 62, in test_point_inside_and_outside
     self.assertTrue(point_in_polygon((1.0, 0.0), RESTRICTED))
 AssertionError: False is not true
 
@@ -46,7 +46,7 @@ AssertionError: False is not true
 FAIL: test_point_on_boundary_is_inside (test_outputs.GraphAndGeofenceTests.test_point_on_boundary_is_inside)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 66, in test_point_on_boundary_is_inside
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 66, in test_point_on_boundary_is_inside
     self.assertTrue(point_in_polygon((0.5, 0.0), RESTRICTED))
 AssertionError: False is not true
 
@@ -54,7 +54,7 @@ AssertionError: False is not true
 FAIL: test_below_reserve_is_422 (test_outputs.SocTests.test_below_reserve_is_422)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 137, in test_below_reserve_is_422
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 137, in test_below_reserve_is_422
     with self.assertRaises(DispatchError) as caught:
 AssertionError: DispatchError not raised
 
@@ -62,7 +62,7 @@ AssertionError: DispatchError not raised
 FAIL: test_charger_leg_inserted_below_trigger (test_outputs.SocTests.test_charger_leg_inserted_below_trigger)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 158, in test_charger_leg_inserted_below_trigger
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 158, in test_charger_leg_inserted_below_trigger
     self.assertEqual(result["charger_node"], "p4")
 AssertionError: None != 'p4'
 
@@ -70,7 +70,7 @@ AssertionError: None != 'p4'
 FAIL: test_exact_reserve_is_serviceable (test_outputs.SocTests.test_exact_reserve_is_serviceable)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 131, in test_exact_reserve_is_serviceable
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 131, in test_exact_reserve_is_serviceable
     self.assertEqual(result["final_soc_percent"], 15.0)
 AssertionError: None != 15.0
 
@@ -78,7 +78,7 @@ AssertionError: None != 15.0
 FAIL: test_low_soc_shuttle_skipped_for_healthy_one (test_outputs.SocTests.test_low_soc_shuttle_skipped_for_healthy_one)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 152, in test_low_soc_shuttle_skipped_for_healthy_one
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 152, in test_low_soc_shuttle_skipped_for_healthy_one
     self.assertEqual(engine.dispatch(2, "p0", "p5")["shuttle_id"], "healthy")
 AssertionError: 'low' != 'healthy'
 - low
@@ -89,7 +89,7 @@ AssertionError: 'low' != 'healthy'
 FAIL: test_nearest_charger_is_chosen (test_outputs.SocTests.test_nearest_charger_is_chosen)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 171, in test_nearest_charger_is_chosen
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 171, in test_nearest_charger_is_chosen
     self.assertEqual(engine.dispatch(2, "p0", "p5")["charger_node"], "p4")
 AssertionError: None != 'p4'
 
@@ -97,7 +97,7 @@ AssertionError: None != 'p4'
 FAIL: test_no_charger_leg_at_or_above_trigger (test_outputs.SocTests.test_no_charger_leg_at_or_above_trigger)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 167, in test_no_charger_leg_at_or_above_trigger
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 167, in test_no_charger_leg_at_or_above_trigger
     self.assertEqual(result["final_soc_percent"], 30.0)
 AssertionError: None != 30.0
 
@@ -105,7 +105,7 @@ AssertionError: None != 30.0
 FAIL: test_v2_detours_around_restricted_polygon (test_outputs.VersionParityTests.test_v2_detours_around_restricted_polygon)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 89, in test_v2_detours_around_restricted_polygon
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 89, in test_v2_detours_around_restricted_polygon
     self.assertEqual(result["path"], ["a", "d", "c"])
 AssertionError: Lists differ: ['a', 'b', 'c'] != ['a', 'd', 'c']
 
@@ -124,12 +124,12 @@ First differing element 1:
 FAIL: test_v2_surge_multiplies_fare (test_outputs.VersionParityTests.test_v2_surge_multiplies_fare)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.flIwkKPmnY/nop/tests/test_outputs.py", line 98, in test_v2_surge_multiplies_fare
+  File "/tmp/tmp.wl0oovoyAI/nop/tests/test_outputs.py", line 98, in test_v2_surge_multiplies_fare
     self.assertEqual(result["surge_multiplier"], 1.5)
 AssertionError: 1.0 != 1.5
 
 ----------------------------------------------------------------------
-Ran 41 tests in 0.233s
+Ran 41 tests in 0.235s
 
 FAILED (failures=14)
 nop_exit=1
