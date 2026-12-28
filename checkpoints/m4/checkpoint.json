@@ -1,0 +1,13 @@
+{
+  "milestone": "M4",
+  "round": "round3",
+  "description": "Strict ADA matching, 1.35 pooled detour cap, receipt replay",
+  "probe": "m4_ada_and_detour_cap",
+  "files": [
+    "environment/app/fleet_matcher.py",
+    "environment/app/router_api.py",
+    "tests/test_outputs.py"
+  ],
+  "recorded_at": "2026-12-28T17:36:06.703471+00:00",
+  "replay": "python3 audit/replay_milestones.py inside a reference or alt copy"
+}

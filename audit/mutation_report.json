@@ -1,0 +1,149 @@
+{
+  "total_mutants": 28,
+  "killed": 28,
+  "survived": 0,
+  "kill_rate_percent": 100.0,
+  "duration_seconds": 2.489,
+  "results": [
+    {
+      "mutant": "graph_minutes_factor",
+      "file": "environment/app/graph.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "graph_candidate_sign",
+      "file": "environment/app/graph.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "graph_avoid_ignored",
+      "file": "environment/app/graph.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "surge_multiplier_value",
+      "file": "environment/app/geofence.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "geofence_boundary_outside",
+      "file": "environment/app/geofence.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "geofence_never_inside",
+      "file": "environment/app/geofence.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "soc_per_km",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "soc_reserve_lower",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "soc_reserve_higher",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "charger_trigger_lower",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "charger_trigger_higher",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "detour_cap_wider",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "detour_cap_strict",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "charger_farthest",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "base_fare",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "fare_per_km",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "soc_gate_v3_only",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "ada_gate_all_versions",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "ada_gate_removed",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "detour_gate_removed",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "nearest_sort_reversed",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "capacity_strict",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "availability_ignored",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "surge_v3_only",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "v1_geofence_applied",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "ada_status_wrong",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "soc_status_wrong",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "receipt_drift",
+      "file": "environment/app/router_api.py",
+      "status": "killed"
+    }
+  ]
+}

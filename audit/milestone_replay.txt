@@ -1,0 +1,4 @@
+m1_v1_baseline: pass
+m2_geofence_detour: pass
+m3_soc_reserve: pass
+m4_ada_and_detour_cap: pass

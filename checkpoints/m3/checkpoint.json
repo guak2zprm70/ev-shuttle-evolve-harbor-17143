@@ -1,0 +1,12 @@
+{
+  "milestone": "M3",
+  "round": "round2",
+  "description": "15.0 percent SoC reserve, charger trigger and nearest charger leg",
+  "probe": "m3_soc_reserve",
+  "files": [
+    "environment/app/fleet_matcher.py",
+    "environment/app/router_api.py"
+  ],
+  "recorded_at": "2026-12-28T17:36:06.703471+00:00",
+  "replay": "python3 audit/replay_milestones.py inside a reference or alt copy"
+}

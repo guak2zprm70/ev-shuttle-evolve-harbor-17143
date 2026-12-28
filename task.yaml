@@ -1,0 +1,38 @@
+id: ev-shuttle-evolve-harbor-17143
+title: EV shuttle multi round evolution, geofence SoC and ADA parity
+category: B4
+difficulty: hard
+domain: maps_and_travel
+type: multi_round_requirement_evolution
+seed: 417143
+environment:
+  dockerfile: Dockerfile
+  compose: docker-compose.yml
+  solve_mounts:
+    - environment
+  solve_excludes:
+    - tests
+    - solution
+    - audit
+    - checkpoints
+  network_at_runtime: none
+  resources:
+    cpus: 2
+    memory_mb: 1536
+solution:
+  script: solution/solve.sh
+  reference_patch: solution/reference.patch
+  alt_impl_patch: solution/alt_impl.patch
+tests:
+  behavior: tests/test_outputs.py
+  anti_cheat: tests/test_anti_cheat.py
+  runner: python3 -m unittest discover -s tests
+milestones:
+  dag: milestones/DAG.json
+  trace: milestones/trace.jsonl
+  checkpoints: checkpoints
+audit:
+  verify_all: audit/verify_all.sh
+  mutants: audit/run_mutants.py
+  negative_controls: audit/run_negative_controls.py
+license: MIT

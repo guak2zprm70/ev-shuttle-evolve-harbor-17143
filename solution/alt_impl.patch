@@ -1,0 +1,253 @@
+--- a/environment/app/graph.py
++++ b/environment/app/graph.py
+@@ -59,51 +59,35 @@
+     def shortest_path(
+         self, start: str, goal: str, avoid: frozenset[str] | set[str] | None = None
+     ) -> tuple[list[str], float, float] | None:
+-        """Return path, km and minutes, or None when no route exists."""
++        """Alt implementation: Bellman-Ford style relaxation passes."""
+         if start not in self.nodes or goal not in self.nodes:
+             raise KeyError("unknown node")
+         blocked = set(avoid or set())
+-        blocked.discard(start)
+-        blocked.discard(goal)
++        blocked.discard(start); blocked.discard(goal)
+         if start == goal:
+             return [start], 0.0, 0.0
+-        scale = self._heuristic_scale()
+-        target = self.nodes[goal]
+-
+-        def estimate(node_id: str) -> float:
+-            node = self.nodes[node_id]
+-            return scale * math.hypot(target.x_km - node.x_km, target.y_km - node.y_km)
+-
+-        frontier: list[tuple[float, float, str]] = [(estimate(start), 0.0, start)]
+-        best_km: dict[str, float] = {start: 0.0}
+-        minutes_at: dict[str, float] = {start: 0.0}
+-        parent: dict[str, str] = {}
+-        settled: set[str] = set()
+-        while frontier:
+-            _, km_so_far, current = heapq.heappop(frontier)
+-            if current in settled:
+-                continue
+-            if km_so_far > best_km.get(current, math.inf) + 1e-12:
+-                continue
+-            settled.add(current)
+-            if current == goal:
+-                path = [current]
+-                while path[-1] != start:
+-                    path.append(parent[path[-1]])
+-                path.reverse()
+-                return path, round(best_km[goal], 6), round(minutes_at[goal], 6)
+-            for edge in self.adjacency.get(current, []):
+-                if edge.target in blocked:
+-                    continue
+-                candidate = km_so_far + edge.km
+-                if candidate + 1e-12 < best_km.get(edge.target, math.inf):
+-                    best_km[edge.target] = candidate
+-                    minutes_at[edge.target] = minutes_at[current] + edge.minutes
+-                    parent[edge.target] = current
+-                    heapq.heappush(
+-                        frontier, (candidate + estimate(edge.target), candidate, edge.target)
+-                    )
+-        return None
++        dist = {start: 0.0}; mins = {start: 0.0}; parent = {}
++        for _ in range(len(self.nodes)):
++            changed = False
++            for source in sorted(dist):
++                for edge in self.adjacency.get(source, []):
++                    if edge.target in blocked:
++                        continue
++                    cand = dist[source] + edge.km
++                    if cand + 1e-12 < dist.get(edge.target, float("inf")):
++                        dist[edge.target] = cand
++                        mins[edge.target] = mins[source] + edge.minutes
++                        parent[edge.target] = source
++                        changed = True
++            if not changed:
++                break
++        if goal not in dist:
++            return None
++        path = [goal]
++        while path[-1] != start:
++            path.append(parent[path[-1]])
++        path.reverse()
++        return path, round(dist[goal], 6), round(mins[goal], 6)
+ 
+     def route_km(self, start: str, goal: str, avoid: set[str] | None = None) -> float | None:
+         found = self.shortest_path(start, goal, avoid)
+--- a/environment/app/geofence.py
++++ b/environment/app/geofence.py
+@@ -20,25 +20,26 @@
+ 
+ 
+ def point_in_polygon(point: Point, polygon: Polygon) -> bool:
+-    # TODO round 1: polygon containment not implemented in the starter.
+-    return False
++    """Alt implementation: winding number with boundary check."""
+     if len(polygon) < 3:
+         return False
+-    x_value, y_value = point
+-    inside = False
+-    previous = polygon[-1]
+-    for current in polygon:
+-        if _on_segment(point, previous, current):
++    winding = 0
++    count = len(polygon)
++    for index in range(count):
++        left = polygon[index]
++        right = polygon[(index + 1) % count]
++        if _on_segment(point, left, right):
+             return True
+-        crosses = (current[1] > y_value) != (previous[1] > y_value)
+-        if crosses:
+-            slope_x = (previous[0] - current[0]) * (y_value - current[1]) / (
+-                previous[1] - current[1]
+-            ) + current[0]
+-            if x_value < slope_x:
+-                inside = not inside
+-        previous = current
+-    return inside
++        if left[1] <= point[1]:
++            if right[1] > point[1]:
++                cross = (right[0] - left[0]) * (point[1] - left[1]) - (point[0] - left[0]) * (right[1] - left[1])
++                if cross > 0:
++                    winding += 1
++        elif right[1] <= point[1]:
++            cross = (right[0] - left[0]) * (point[1] - left[1]) - (point[0] - left[0]) * (right[1] - left[1])
++            if cross < 0:
++                winding -= 1
++    return winding != 0
+ 
+ 
+ def nodes_inside(graph, polygon: Polygon) -> set[str]:
+@@ -61,5 +62,5 @@
+         return 1.0
+     node = graph.nodes[pickup]
+     if point_in_polygon((node.x_km, node.y_km), surge_polygon):
+-        return 1.0  # TODO round 1: surge pricing
++        return SURGE_MULTIPLIER
+     return 1.0
+--- a/environment/app/fleet_matcher.py
++++ b/environment/app/fleet_matcher.py
+@@ -26,11 +26,11 @@
+ def charger_leg(graph, dropoff: str, chargers: list[str]) -> tuple[str | None, float]:
+     best_node: str | None = None
+     best_km: float | None = None
+-    for charger in sorted(chargers):
++    for charger in sorted(chargers, reverse=True):
+         km = graph.route_km(dropoff, charger)
+         if km is None:
+             continue
+-        if best_km is None or km < best_km - 1e-12:
++        if best_km is None or km <= best_km + 1e-12:
+             best_node, best_km = charger, km
+     if best_node is None or best_km is None:
+         return None, 0.0
+@@ -38,8 +38,22 @@
+ 
+ 
+ def evaluate_soc(graph, shuttle: Shuttle, trip_km: float, dropoff: str, chargers: list[str]):
+-    # TODO round 2: reserve gate and charger leg not implemented yet.
+-    return None, 0.0, soc_after(shuttle.soc_percent, trip_km)
++    """Return charger node, charger km and final pre charge SoC, or None.
++
++    A charger leg is inserted when the post trip SoC would fall below the
++    trigger. The shuttle must still hold the reserve after reaching that
++    charger. Exact reserve equality is serviceable.
++    """
++    post_trip = soc_after(shuttle.soc_percent, trip_km)
++    if post_trip >= CHARGER_TRIGGER_PERCENT:
++        return None, 0.0, post_trip
++    charger, charger_km = charger_leg(graph, dropoff, chargers)
++    if charger is None:
++        return None
++    final_soc = soc_after(post_trip, charger_km)
++    if final_soc + 1e-9 < SOC_RESERVE_PERCENT:
++        return None
++    return charger, charger_km, final_soc
+ 
+ 
+ def detour_ratio(pooled_km: float, direct_km: float) -> float:
+@@ -49,4 +63,4 @@
+ 
+ 
+ def detour_allowed(pooled_km: float, direct_km: float) -> bool:
+-    return True  # TODO round 3: pooled detour cap
++    return detour_ratio(pooled_km, direct_km) <= DETOUR_CAP + 1e-9
+--- a/environment/app/router_api.py
++++ b/environment/app/router_api.py
+@@ -16,6 +16,7 @@
+ import hashlib
+ import json
+ import threading
++from decimal import Decimal, ROUND_HALF_UP
+ 
+ from .fleet_matcher import Shuttle, detour_allowed, detour_ratio, evaluate_soc
+ from .geofence import Polygon, nodes_inside, route_enters, surge_multiplier
+@@ -33,7 +34,8 @@
+ 
+ 
+ def fare_usd(route_km: float, multiplier: float = 1.0) -> float:
+-    return round((BASE_FARE_USD + FARE_PER_KM_USD * route_km) * multiplier, 2)
++    raw = (Decimal(str(BASE_FARE_USD)) + Decimal(str(FARE_PER_KM_USD)) * Decimal(str(route_km))) * Decimal(str(multiplier))
++    return float(raw.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+ 
+ 
+ class DispatchEngine:
+@@ -57,7 +59,7 @@
+         plain = self.graph.shortest_path(start, goal)
+         if plain is None:
+             return None, False
+-        if True or not self.restricted_polygon:  # TODO round 1 detour
++        if version == 1 or not self.restricted_polygon:
+             return plain, False
+         if not route_enters(self.graph, plain[0], self.restricted_polygon):
+             return plain, False
+@@ -93,7 +95,7 @@
+             raise DispatchError(422, "no_route")
+         path, route_km, minutes = trip
+         ratio = None
+-        if False and pooled_route_km is not None:  # TODO round 3 cap
++        if version == 3 and pooled_route_km is not None:
+             ratio = detour_ratio(pooled_route_km, route_km)
+             if not detour_allowed(pooled_route_km, route_km):
+                 raise DispatchError(422, "detour_cap_exceeded")
+@@ -105,7 +107,7 @@
+         ]
+         if not candidates:
+             raise DispatchError(409, "no_shuttle_available")
+-        if False and wheelchair:  # TODO round 3 ADA gate
++        if version == 3 and wheelchair:
+             ada_candidates = [shuttle for shuttle in candidates if shuttle.ada]
+             if not ada_candidates:
+                 raise DispatchError(409, "ada_unavailable")
+@@ -119,8 +121,8 @@
+                 continue
+             approach_km = approach[1]
+             charger_node, charger_km, final_soc = None, 0.0, None
+-            if False:
+-                soc_result = evaluate_soc(  # TODO round 2 SoC gate
++            if version >= 2:
++                soc_result = evaluate_soc(
+                     self.graph, shuttle, approach_km + route_km, dropoff, self.chargers
+                 )
+                 if soc_result is None:
+@@ -134,11 +136,14 @@
+             if version >= 2 and soc_rejected:
+                 raise DispatchError(422, "soc_reserve_unserviceable")
+             raise DispatchError(409, "no_shuttle_available")
+-        evaluated.sort(key=lambda item: (item[0], item[1]))
+-        approach_km, _, shuttle, charger_node, charger_km, final_soc = evaluated[0]
++        chosen = evaluated[0]
++        for item in evaluated[1:]:
++            if (item[0], item[1]) < (chosen[0], chosen[1]):
++                chosen = item
++        approach_km, _, shuttle, charger_node, charger_km, final_soc = chosen
+ 
+         multiplier = 1.0
+-        if False:
++        if version >= 2:
+             multiplier = surge_multiplier(self.graph, pickup, self.surge_polygon)
+         fare = fare_usd(route_km, multiplier)
+         shuttle.available = False

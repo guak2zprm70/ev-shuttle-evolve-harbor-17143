@@ -1,0 +1,54 @@
+{
+  "dependencies": [
+    {
+      "name": "python",
+      "version": "3.12",
+      "spdx": "PSF-2.0",
+      "role": "runtime base image python:3.12-slim"
+    },
+    {
+      "name": "postgres",
+      "version": "16",
+      "spdx": "PostgreSQL",
+      "role": "database base image postgres:16-alpine"
+    },
+    {
+      "name": "fastapi",
+      "version": "0.115.6",
+      "spdx": "MIT",
+      "role": "HTTP surface"
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.32.1",
+      "spdx": "BSD-3-Clause",
+      "role": "ASGI server"
+    },
+    {
+      "name": "pydantic",
+      "version": "2.10.3",
+      "spdx": "MIT",
+      "role": "request models"
+    },
+    {
+      "name": "PyYAML",
+      "version": "6.0.2",
+      "spdx": "MIT",
+      "role": "task.yaml parsing in tooling"
+    },
+    {
+      "name": "pytest",
+      "version": "8.3.4",
+      "spdx": "MIT",
+      "role": "optional test runner in container"
+    },
+    {
+      "name": "ruff",
+      "version": "0.8.4",
+      "spdx": "MIT",
+      "role": "lint tooling"
+    }
+  ],
+  "copyleft_hits": [],
+  "all_permissive": true
+}

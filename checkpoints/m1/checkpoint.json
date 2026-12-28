@@ -1,0 +1,13 @@
+{
+  "milestone": "M1",
+  "round": "baseline",
+  "description": "V1 dispatch, graph search, seeded 600 node city",
+  "probe": "m1_v1_baseline",
+  "files": [
+    "environment/app/graph.py",
+    "environment/app/seed_city.py",
+    "environment/db/schema.sql"
+  ],
+  "recorded_at": "2026-12-28T17:36:06.703471+00:00",
+  "replay": "python3 audit/replay_milestones.py inside a reference or alt copy"
+}

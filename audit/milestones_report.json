@@ -1,0 +1,18 @@
+{
+  "milestones": [
+    "M1",
+    "M2",
+    "M3",
+    "M4"
+  ],
+  "acyclic": true,
+  "checkpoints": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+  ],
+  "trace_entries": 5,
+  "errors": [],
+  "ok": true
+}

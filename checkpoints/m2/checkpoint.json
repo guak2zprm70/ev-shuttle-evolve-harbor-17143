@@ -1,0 +1,12 @@
+{
+  "milestone": "M2",
+  "round": "round1",
+  "description": "Restricted polygon detour and surge pricing on V2 only",
+  "probe": "m2_geofence_detour",
+  "files": [
+    "environment/app/geofence.py",
+    "environment/app/router_api.py"
+  ],
+  "recorded_at": "2026-12-28T17:36:06.703471+00:00",
+  "replay": "python3 audit/replay_milestones.py inside a reference or alt copy"
+}

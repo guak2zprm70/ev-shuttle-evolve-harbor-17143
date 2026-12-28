@@ -1,0 +1,56 @@
+{
+  "milestones": [
+    {
+      "id": "M1",
+      "title": "V1 baseline graph fare nearest shuttle",
+      "depends_on": [],
+      "checkpoint": "checkpoints/m1",
+      "probe": "m1_v1_baseline",
+      "estimated_hours": 11
+    },
+    {
+      "id": "M2",
+      "title": "Round 1 geofence detour and surge on V2",
+      "depends_on": [
+        "M1"
+      ],
+      "checkpoint": "checkpoints/m2",
+      "probe": "m2_geofence_detour",
+      "estimated_hours": 5
+    },
+    {
+      "id": "M3",
+      "title": "Round 2 SoC reserve and charger legs",
+      "depends_on": [
+        "M2"
+      ],
+      "checkpoint": "checkpoints/m3",
+      "probe": "m3_soc_reserve",
+      "estimated_hours": 5
+    },
+    {
+      "id": "M4",
+      "title": "Round 3 ADA matching detour cap receipt replay",
+      "depends_on": [
+        "M3"
+      ],
+      "checkpoint": "checkpoints/m4",
+      "probe": "m4_ada_and_detour_cap",
+      "estimated_hours": 5
+    }
+  ],
+  "edges": [
+    [
+      "M1",
+      "M2"
+    ],
+    [
+      "M2",
+      "M3"
+    ],
+    [
+      "M3",
+      "M4"
+    ]
+  ]
+}
