@@ -1,7 +1,8 @@
--- Shuttle dispatch schema for the Postgres 16 sidecar.
--- The application engine runs on the standard library in the lab, and
--- this schema is the durable shape a deployment persists per dispatch.
--- All rows seeded here are synthetic operating data for the lab city.
+-- Shuttle dispatch schema for the PostgreSQL 16.4 sidecar.
+-- The api service persists every booked dispatch into these tables
+-- through pg8000.dbapi. This file is the single init script mounted
+-- into the database entrypoint directory. All seeded rows are
+-- synthetic operating data for the lab city.
 
 CREATE TABLE IF NOT EXISTS nodes (
     node_id TEXT PRIMARY KEY,
@@ -124,3 +125,22 @@ SELECT date_trunc('day', created_at) AS day,
        sum(route_km) AS route_km_total
 FROM receipts
 GROUP BY day, version;
+
+INSERT INTO shuttles (shuttle_id, node_id, soc_percent, ada, capacity, available)
+VALUES ('ev-seed', 'n12_12', 88.0, TRUE, 6, TRUE)
+ON CONFLICT (shuttle_id) DO NOTHING;
+
+-- Operating indexes for depot board queries over the dispatch tables.
+-- Every statement guards on existence, so the init script is safe to
+-- reapply against a database that already carries the schema.
+
+CREATE INDEX IF NOT EXISTS shuttles_node_idx ON shuttles(node_id);
+CREATE INDEX IF NOT EXISTS shuttles_soc_idx ON shuttles(soc_percent);
+CREATE INDEX IF NOT EXISTS receipts_version_idx ON receipts(version);
+CREATE INDEX IF NOT EXISTS receipts_charger_idx ON receipts(charger_node);
+CREATE INDEX IF NOT EXISTS charger_sites_node_idx ON charger_sites(node_id);
+CREATE INDEX IF NOT EXISTS zones_kind_idx ON zones(kind);
+
+COMMENT ON TABLE receipts IS 'One row per issued trip receipt';
+COMMENT ON TABLE dispatch_events IS 'Append only dispatch event log';
+COMMENT ON TABLE charger_sites IS 'Depot charging sites in the lab city';

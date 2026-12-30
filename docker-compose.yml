@@ -1,40 +1,12 @@
 services:
-  app:
-    build: .
-    image: ev-shuttle-evolve-harbor-17143:local
-    command: ["python3", "-m", "app.seed_city"]
-    working_dir: /workspace/environment
-    environment:
-      SHUTTLE_DB_HOST: db
-      SHUTTLE_DB_PORT: "5432"
-      SHUTTLE_DB_NAME: shuttle_lab
-      SHUTTLE_CACHE_HOST: cache
-      SHUTTLE_CACHE_PORT: "6379"
-      SHUTTLE_ENVIRONMENT_NAME: lab
-    depends_on:
-      db:
-        condition: service_healthy
-      cache:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python3", "-m", "app.cli", "health"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-      start_period: 5s
-    networks:
-      - labnet
-    mem_limit: 768m
-    cpus: 1.0
   db:
-    image: postgres:16-alpine
+    image: postgres:16.4-alpine
     environment:
       POSTGRES_DB: shuttle_lab
       POSTGRES_USER: shuttle
-      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_PASSWORD: shuttle
     volumes:
-      - ./environment/db/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
-      - ./environment/db/migrations/001_operating_indexes.sql:/docker-entrypoint-initdb.d/002_operating_indexes.sql:ro
+      - ./environment/db/init:/docker-entrypoint-initdb.d:ro
       - db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U shuttle -d shuttle_lab"]
@@ -59,8 +31,100 @@ services:
       - labnet
     mem_limit: 256m
     cpus: 0.5
+  api:
+    build: .
+    image: ev-shuttle-evolve-harbor-17143:local
+    command: ["python3", "-B", "-m", "app.main"]
+    working_dir: /workspace/environment
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: shuttle_lab
+      PGUSER: shuttle
+      PGPASSWORD: shuttle
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      SHUTTLE_ENVIRONMENT_NAME: lab
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - labnet
+    mem_limit: 768m
+    cpus: 1.0
+  solve:
+    build: .
+    image: ev-shuttle-evolve-harbor-17143:local
+    command: ["python3", "-B", "-m", "app.cli", "summary"]
+    working_dir: /workspace/environment
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: shuttle_lab
+      PGUSER: shuttle
+      PGPASSWORD: shuttle
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+    volumes:
+      - ./environment:/workspace/environment:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    networks:
+      - labnet
+    mem_limit: 768m
+    cpus: 1.0
+  verify:
+    build: .
+    image: ev-shuttle-evolve-harbor-17143:local
+    command: ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-v"]
+    working_dir: /workspace
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: shuttle_lab
+      PGUSER: shuttle
+      PGPASSWORD: shuttle
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_BASE_URL: http://api:8080
+      REQUIRE_LIVE_INFRA: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./tests:/workspace/tests:ro
+      - ./checkpoints:/workspace/checkpoints:ro
+      - ./milestones:/workspace/milestones:ro
+      - ./docker-compose.yml:/workspace/docker-compose.yml:ro
+      - ./Dockerfile:/workspace/Dockerfile:ro
+      - ./instruction.md:/workspace/instruction.md:ro
+      - ./task.yaml:/workspace/task.yaml:ro
+      - ./requirements.lock:/workspace/requirements.lock:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - labnet
+    mem_limit: 768m
+    cpus: 1.0
 networks:
   labnet:
+    driver: bridge
     internal: true
 volumes:
   db_data:

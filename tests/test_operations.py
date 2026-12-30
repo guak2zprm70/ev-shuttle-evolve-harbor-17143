@@ -2,7 +2,9 @@ import contextlib
 import io
 import json
 import sys
+import threading
 import unittest
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -117,22 +119,67 @@ class CliTests(unittest.TestCase):
         self.assertEqual(payload["status"], 200)
 
 
+class HttpServiceTests(unittest.TestCase):
+    def test_threading_http_server_health_and_dispatch(self):
+        from app.main import build_service
+
+        server, _engine = build_service(host="127.0.0.1", port=0, environ={})
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            port = server.server_address[1]
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/health", timeout=5
+            ) as response:
+                health = json.loads(response.read().decode("utf-8"))
+            self.assertTrue(health["ok"])
+            body = json.dumps(
+                {"pickup": "n00_00", "dropoff": "n02_00", "passengers": 1}
+            ).encode("utf-8")
+            request = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/v1/dispatch",
+                data=body,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=5) as response:
+                result = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(result["status"], 200)
+            self.assertEqual(result["route_km"], 1.6)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
 class DeploymentFileTests(unittest.TestCase):
     def test_compose_declares_sidecars_and_healthchecks(self):
         text = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-        self.assertIn("postgres:16-alpine", text)
-        self.assertIn("redis:7.2-alpine", text)
-        self.assertIn("healthcheck:", text)
-        self.assertIn("internal: true", text)
-        self.assertIn("service_healthy", text)
-        self.assertIn("schema.sql", text)
+        for needle in ("postgres:16.4-alpine", "redis:7.2-alpine", "healthcheck:",
+                       "internal: true", "driver: bridge", "service_healthy",
+                       "db/init", "pg_isready", "redis-cli", "REQUIRE_LIVE_INFRA",
+                       "API_BASE_URL: http://api:8080", "PGHOST: db",
+                       "REDIS_HOST: cache"):
+            self.assertIn(needle, text)
+        self.assertNotIn("network_mode: none", text)
+        for service in ("  db:", "  cache:", "  api:", "  solve:", "  verify:"):
+            self.assertIn(service, text)
 
     def test_dockerfile_packages_only_starter_surface(self):
         text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
-        for excluded in ("tests", "solution", "audit", "checkpoints", "milestones", "verifier"):
+        for excluded in ("tests", "solution", "audit", "checkpoints",
+                         "milestones", "verifier", "verification"):
             self.assertNotIn(f"COPY {excluded}", text)
-        self.assertIn("COPY environment", text)
+        self.assertIn("COPY requirements.lock", text)
+        self.assertIn("pip install --no-cache-dir -r requirements.lock", text)
+        self.assertIn("COPY environment/app", text)
+        self.assertIn("COPY environment/db/init", text)
+        self.assertIn("COPY environment/fixtures", text)
         self.assertIn("instruction.md", text)
+
+    def test_requirements_lock_pins_real_drivers(self):
+        text = (ROOT / "requirements.lock").read_text(encoding="utf-8")
+        self.assertIn("pg8000==1.31.2", text)
+        self.assertIn("redis==5.2.1", text)
 
     def test_fixture_profile_matches_seed(self):
         fixture = json.loads(
@@ -143,7 +190,7 @@ class DeploymentFileTests(unittest.TestCase):
         self.assertEqual(fixture["energy"]["reserve_percent"], 15.0)
 
     def test_schema_covers_operating_tables(self):
-        text = (ROOT / "environment" / "db" / "schema.sql").read_text(encoding="utf-8")
+        text = (ROOT / "environment" / "db" / "init" / "001_schema.sql").read_text(encoding="utf-8")
         for table in ("nodes", "shuttles", "receipts", "charger_sites", "zones", "dispatch_events"):
             self.assertIn(f"CREATE TABLE IF NOT EXISTS {table}", text)
 

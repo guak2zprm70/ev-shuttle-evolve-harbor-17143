@@ -12,13 +12,6 @@
     "checkpoints/m3",
     "checkpoints/m4"
   ],
-  "trace_entries": 4,
-  "trace_milestones": [
-    "M1",
-    "M2",
-    "M3",
-    "M4"
-  ],
   "errors": [],
   "ok": true
 }

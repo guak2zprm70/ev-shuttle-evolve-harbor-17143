@@ -8,57 +8,59 @@
     },
     {
       "name": "postgres",
-      "version": "16",
+      "version": "16.4",
       "spdx": "PostgreSQL",
-      "role": "database base image postgres:16-alpine"
+      "role": "database base image postgres:16.4-alpine"
     },
     {
-      "name": "redis",
+      "name": "redis-server",
       "version": "7.2",
       "spdx": "BSD-3-Clause",
       "role": "cache base image redis:7.2-alpine"
     },
     {
-      "name": "fastapi",
-      "version": "0.115.6",
-      "spdx": "MIT",
-      "role": "HTTP surface"
-    },
-    {
-      "name": "uvicorn",
-      "version": "0.32.1",
+      "name": "pg8000",
+      "version": "1.31.2",
       "spdx": "BSD-3-Clause",
-      "role": "ASGI server"
+      "role": "direct PostgreSQL driver pg8000.dbapi"
     },
     {
-      "name": "pydantic",
-      "version": "2.10.3",
+      "name": "redis",
+      "version": "5.2.1",
       "spdx": "MIT",
-      "role": "request models"
+      "role": "direct Redis client redis.Redis"
     },
     {
-      "name": "PyYAML",
-      "version": "6.0.2",
+      "name": "asn1crypto",
+      "version": "1.5.1",
       "spdx": "MIT",
-      "role": "task.yaml parsing in tooling"
+      "role": "transitive dependency of pg8000 and scramp"
     },
     {
-      "name": "pytest",
-      "version": "8.3.4",
-      "spdx": "MIT",
-      "role": "optional test runner in container"
+      "name": "scramp",
+      "version": "1.5.0",
+      "spdx": "BSD-3-Clause",
+      "role": "transitive dependency of pg8000"
     },
     {
-      "name": "ruff",
-      "version": "0.8.4",
-      "spdx": "MIT",
-      "role": "lint tooling"
+      "name": "python-dateutil",
+      "version": "4.0.0",
+      "spdx": "Apache-2.0 OR BSD-3-Clause",
+      "role": "transitive dependency of pg8000"
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6",
+      "spdx": "Apache-2.0",
+      "role": "transitive dependency of python-dateutil"
     }
   ],
   "copyleft_hits": [],
   "all_permissive": true,
-  "starter_source_files": 25,
-  "starter_source_bytes": 70661,
-  "starter_duplicate_line_rate": 0.1665,
-  "patch_similarity": 0.2898
+  "starter_source_files": 27,
+  "starter_source_bytes": 100840,
+  "starter_duplicate_line_rate": 0.1938,
+  "patch_similarity": 0.2301,
+  "orphan_modules": [],
+  "version": "v3.0.0"
 }

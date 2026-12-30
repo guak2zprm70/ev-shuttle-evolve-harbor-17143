@@ -5,6 +5,7 @@ difficulty: hard
 domain: maps_and_travel
 type: multi_round_requirement_evolution
 seed: 417143
+version: v3.0.0
 environment:
   dockerfile: Dockerfile
   compose: docker-compose.yml
@@ -15,7 +16,10 @@ environment:
     - solution
     - audit
     - checkpoints
-  network_at_runtime: none
+  network_at_runtime: internal_bridge
+  database_image: postgres:16.4-alpine
+  cache_image: redis:7.2-alpine
+  requirements_lock: requirements.lock
   resources:
     cpus: 2
     memory_mb: 1536
@@ -32,9 +36,9 @@ tests:
     - tests/test_modules.py
     - tests/test_operations.py
     - tests/test_anti_cheat.py
+    - tests/test_live_integration.py
 milestones:
   dag: milestones/DAG.json
-  trace: milestones/trace.jsonl
   checkpoints: checkpoints
 audit:
   verify_all: audit/verify_all.sh

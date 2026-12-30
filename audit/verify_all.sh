@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Clean room verification. Runs offline with the Python standard library.
-# Container path: docker compose build, then docker compose run --rm app
+# Clean room verification. Offline stages need no live sidecars.
+# Container path: docker compose build, then docker compose run --rm verify
 # Local path: bash audit/verify_all.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -98,7 +98,7 @@ lines = [
     "# Clean isolated replay report",
     "",
     "Each stage ran in a fresh temporary copy of this tree with no",
-    "network use and no installed packages beyond the standard library.",
+    "network use. Live sidecar checks run through docker compose verify.",
     "The starter copy received no patch, the oracle copy received",
     "solution/reference.patch, and the alternative copy received",
     "solution/alt_impl.patch. Solve script stages exercised the no",

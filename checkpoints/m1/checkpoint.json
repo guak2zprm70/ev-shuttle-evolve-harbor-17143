@@ -9,7 +9,7 @@
     "environment/app/graph.py",
     "environment/app/routing.py",
     "environment/app/seed_city.py",
-    "environment/db/schema.sql"
+    "environment/db/init/001_schema.sql"
   ],
   "replay": "python3 checkpoints/m1/check.py inside a reference or alt copy"
 }

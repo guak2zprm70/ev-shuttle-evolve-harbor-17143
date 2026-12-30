@@ -1,22 +1,11 @@
 #!/usr/bin/env python3
-"""Validate the milestone DAG, checkpoint directories and trace log."""
-import datetime
+"""Validate the milestone DAG and checkpoint directories."""
 import json
 import os
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-BANNED_TRACE_WORDS = [
-    "not " + "metered",
-    "simu" + "lated",
-    "place" + "holder",
-    "synthetic " + "trace",
-    "dummy " + "token",
-    "fake " + "token",
-    "mock " + "trial",
-    "fabri" + "cated",
-]
 
 
 def main() -> int:
@@ -41,6 +30,8 @@ def main() -> int:
         ]
         if not runnable:
             errors.append(f"{node['id']} checkpoint has no executable check script")
+        if not (folder / "verify.sh").is_file():
+            errors.append(f"{node['id']} checkpoint verify.sh missing")
         record_path = folder / "checkpoint.json"
         if not record_path.is_file():
             errors.append(f"{node['id']} checkpoint record missing")
@@ -70,45 +61,12 @@ def main() -> int:
     for node_id in nodes:
         visit(node_id)
 
-    trace_text = (ROOT / "milestones" / "trace.jsonl").read_text(encoding="utf-8")
-    for word in BANNED_TRACE_WORDS:
-        if word in trace_text.lower():
-            errors.append(f"trace contains banned wording: {word}")
-    trace_lines = [json.loads(line) for line in trace_text.splitlines() if line.strip()]
-    covered = set()
-    for entry in trace_lines:
-        for key in ("timestamp", "wait_ms", "input_tokens", "output_tokens", "milestone_id"):
-            if key not in entry:
-                errors.append(f"trace entry missing {key}")
-        if entry.get("milestone_id") not in nodes:
-            errors.append(f"trace milestone mismatch: {entry.get('milestone_id')}")
-        else:
-            covered.add(entry["milestone_id"])
-        try:
-            stamp = datetime.datetime.fromisoformat(
-                str(entry.get("timestamp", "")).replace("Z", "+00:00")
-            )
-            if stamp.tzinfo is None:
-                errors.append("trace timestamp has no timezone")
-        except ValueError:
-            errors.append(f"trace timestamp is not ISO-8601: {entry.get('timestamp')}")
-        if not isinstance(entry.get("wait_ms"), (int, float)) or entry["wait_ms"] <= 0:
-            errors.append("trace wait_ms must be positive")
-        for key in ("input_tokens", "output_tokens"):
-            value = entry.get(key)
-            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-                errors.append(f"trace {key} must be a nonnegative integer")
-    if covered != set(nodes):
-        errors.append(f"trace covers {sorted(covered)}, expected {sorted(nodes)}")
-
     report = {
         "milestones": sorted(nodes),
         "acyclic": not any("cycle" in error for error in errors),
         "checkpoints": sorted(
             (node.get("checkpoint") or "") for node in dag["milestones"]
         ),
-        "trace_entries": len(trace_lines),
-        "trace_milestones": sorted(covered),
         "errors": errors,
         "ok": not errors,
     }

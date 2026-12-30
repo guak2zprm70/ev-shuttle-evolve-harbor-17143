@@ -11,6 +11,7 @@ from app.battery import (
     fleet_energy_summary,
     soc_band,
 )
+from app.cache_store import RedisCache
 from app.chargers import ChargerRegistry, ChargerSite, charge_plan
 from app.config import ServiceConfig, default_config
 from app.errors import DispatchError, error_for, error_payload, known_codes
@@ -368,6 +369,23 @@ class SchedulingPersistenceValidationTests(unittest.TestCase):
         ]:
             with self.assertRaises(DispatchError):
                 validate_dispatch(*args, nodes)
+
+
+class CacheStoreTests(unittest.TestCase):
+    def test_memory_cache_roundtrip(self):
+        cache = RedisCache(memory=True)
+        try:
+            self.assertTrue(cache.ping())
+            self.assertFalse(cache.live)
+            cache.setex("shuttle:receipt:probe", 120, "{\"ok\": true}")
+            self.assertEqual(cache.get("shuttle:receipt:probe"), "{\"ok\": true}")
+            self.assertGreater(cache.ttl("shuttle:receipt:probe"), 0)
+            self.assertEqual(cache.sadd("shuttle:booked", "ev01"), 1)
+            self.assertIn("ev01", cache.smembers("shuttle:booked"))
+            self.assertEqual(cache.delete("shuttle:receipt:probe"), 1)
+            self.assertIsNone(cache.get("shuttle:receipt:probe"))
+        finally:
+            cache.close()
 
 
 if __name__ == "__main__":

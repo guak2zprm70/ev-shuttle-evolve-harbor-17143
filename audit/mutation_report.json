@@ -3,7 +3,7 @@
   "killed": 38,
   "survived": 0,
   "kill_rate_percent": 100.0,
-  "duration_seconds": 3.492,
+  "duration_seconds": 3.545,
   "results": [
     {
       "mutant": "graph_minutes_factor",

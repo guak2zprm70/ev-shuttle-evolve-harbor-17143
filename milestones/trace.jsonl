@@ -1,4 +1,0 @@
-{"checkpoint": "checkpoints/m1", "input_tokens": 172, "milestone_id": "M1", "output_tokens": 11, "probe": "m1_v1_baseline", "status": "pass", "timestamp": "2026-12-30T12:41:17.305371Z", "wait_ms": 82}
-{"checkpoint": "checkpoints/m2", "input_tokens": 237, "milestone_id": "M2", "output_tokens": 13, "probe": "m2_geofence_detour", "status": "pass", "timestamp": "2026-12-30T12:41:17.432527Z", "wait_ms": 127}
-{"checkpoint": "checkpoints/m3", "input_tokens": 199, "milestone_id": "M3", "output_tokens": 11, "probe": "m3_soc_reserve", "status": "pass", "timestamp": "2026-12-30T12:41:17.514295Z", "wait_ms": 81}
-{"checkpoint": "checkpoints/m4", "input_tokens": 193, "milestone_id": "M4", "output_tokens": 11, "probe": "m4_ada_and_detour_cap", "status": "pass", "timestamp": "2026-12-30T12:41:17.595756Z", "wait_ms": 81}

@@ -8,21 +8,41 @@ not mounted in the solve container.
 
 ## Clean room runbook
 
-Build once with pinned images and packages, then run the application
-against its Postgres and Redis sidecars on the internal network. The
-application image carries the starter, its fixtures and this brief.
+Build once with pinned images and packages, then run the service
+against its PostgreSQL 16.4 and Redis 7.2 sidecars on the internal
+network. The application image carries requirements.lock, the starter
+under environment/app, the single init script under
+environment/db/init, the fixtures and this brief. Direct dependencies
+are pg8000 1.31.2 for PostgreSQL access through pg8000.dbapi and
+redis 5.2.1 for cache access through redis.Redis, installed in the
+image with pip install --no-cache-dir -r requirements.lock. The HTTP
+surface is a real ThreadingHTTPServer listening on port 8080 inside
+the internal network.
 
     docker compose build
-    docker compose run --rm app
+    docker compose up -d db cache api
+    docker compose run --rm verify
+    docker compose down -v
 
-Local sandbox equivalent, standard library only:
+The verify service waits for db, cache and api to report healthy,
+then runs the full suite with PGHOST=db, REDIS_HOST=cache,
+API_BASE_URL=http://api:8080 and REQUIRE_LIVE_INFRA=1, so the live
+integration checks exercise the real database, the real cache and
+the real HTTP endpoints. The solve service mounts only the starter
+under environment. The api health endpoint answers at /health and
+probes PostgreSQL with SELECT 1 plus Redis with PING whenever those
+hosts are configured. Dispatch endpoints live at
+/api/v1/dispatch, /api/v2/dispatch and /api/v3/dispatch, and each
+booked dispatch is persisted to PostgreSQL and cached in Redis.
+
+Local sandbox equivalent without Docker:
 
     python3 -m app.cli summary
     bash tests/test.sh
 
-Teardown is one command and leaves no volumes behind:
+Without PGHOST and REDIS_HOST the persistence and cache layers use
+their local offline modes, which exist for unit runs in a sandbox.
 
-    docker compose down -v
 
 ## Round history and parity matrix
 

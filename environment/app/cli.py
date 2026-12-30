@@ -28,6 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     dispatch.add_argument("--version", type=int, default=1)
     dispatch.add_argument("--pickup", default="n00_00")
     dispatch.add_argument("--dropoff", default="n02_00")
+    subparsers.add_parser("serve", help="run the HTTP dispatch service")
     return parser
 
 
@@ -46,10 +47,15 @@ def command_summary() -> dict:
 
 
 def command_health() -> dict:
+    from .cache_store import cache_health
+    from .persistence import postgres_health
     from .seed_city import build_engine
 
     engine = build_engine()
-    return health_report(default_config(), engine.registry.counts(), len(engine.chargers))
+    live = {"database": postgres_health(), "cache": cache_health()}
+    return health_report(
+        default_config(), engine.registry.counts(), len(engine.chargers), live=live
+    )
 
 
 def command_dispatch(version: int, pickup: str, dropoff: str) -> dict:
@@ -66,6 +72,11 @@ def main(argv: list[str] | None = None) -> int:
         payload = quote_fare(args.route_km, args.multiplier).as_dict()
     elif args.command == "health":
         payload = command_health()
+    elif args.command == "serve":
+        from .main import serve
+
+        serve()
+        return 0
     else:
         payload = command_dispatch(args.version, args.pickup, args.dropoff)
     print(json.dumps(payload, sort_keys=True))

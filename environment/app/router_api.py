@@ -6,9 +6,9 @@ a lock and issues a replayable receipt. Zone, charge and accessibility
 data travel with every dispatch so depot boards and client receipts
 describe the same trip.
 
-The engine is pure standard library so offline runs need no installed
-packages. create_app exposes the same engine over FastAPI when that
-pinned dependency is present in the container image.
+create_app exposes the same engine over a real ThreadingHTTPServer.
+The entrypoint injects the dispatch callback, so HTTP behaviour
+follows the engine implementation the process was built with.
 """
 
 import threading
@@ -26,6 +26,7 @@ from .metrics import MetricsCollector
 from .pricing import BASE_FARE_USD, FARE_PER_KM_USD, fare_usd
 from .receipts import ReceiptStore
 from .reporting import dispatch_report, fleet_report
+from .scheduling import BookingWindow, Schedule
 from .routing import plan_route
 from .serialization import parse_dispatch_payload
 from .validation import validate_dispatch
@@ -65,6 +66,8 @@ class DispatchEngine:
         self.receipts = self.receipt_store.records
         self.metrics = MetricsCollector()
         self.events = EventLog()
+        self.schedule = Schedule()
+        self._booking_trips: dict[str, str] = {}
 
     def _route(self, version: int, start: str, goal: str):
         plain = plan_route(self.graph, start, goal)
@@ -182,6 +185,11 @@ class DispatchEngine:
             "receipt_id": "",
         }
         result["receipt_id"] = self.receipt_store.issue(receipt_core, result)
+        window_end = max(1, int(minutes) + 1)
+        self.schedule.book(
+            BookingWindow(shuttle.shuttle_id, result["receipt_id"], 0, window_end)
+        )
+        self._booking_trips[shuttle.shuttle_id] = result["receipt_id"]
         self.metrics.record_dispatch(result)
         self.events.append(
             "dispatch_booked",
@@ -200,6 +208,9 @@ class DispatchEngine:
     def release(self, shuttle_id: str, node_id: str | None = None) -> None:
         with self._lock:
             self.registry.release(shuttle_id, node_id)
+            trip_id = self._booking_trips.pop(shuttle_id, None)
+            if trip_id is not None:
+                self.schedule.cancel(trip_id)
             self.events.append("shuttle_released", {"shuttle_id": shuttle_id, "node_id": node_id})
 
     def fleet_snapshot(self) -> list[dict]:
@@ -224,72 +235,32 @@ class DispatchEngine:
         return dispatch_report(list(self.receipt_store.records.values()))
 
 
-def create_app(engine: DispatchEngine):
-    """Build the FastAPI surface. Imported lazily for offline unit runs."""
-    from fastapi import FastAPI, HTTPException
-    from pydantic import BaseModel
+def create_app(engine: DispatchEngine, host: str = "127.0.0.1", port: int = 0,
+               dispatch_callback=None, health_callback=None):
+    """Build the HTTP server around injected engine callbacks.
 
-    class DispatchRequest(BaseModel):
-        pickup: str
-        dropoff: str
-        passengers: int = 1
-        wheelchair: bool = False
-        pooled_route_km: float | None = None
+    The dispatch callback is resolved at call time through the engine
+    object, so a patched router changes HTTP behaviour with no change
+    in the HTTP layer itself.
+    """
+    from .http_service import make_server
 
-    app = FastAPI(title="EV shuttle dispatch", version="3.0.0")
+    def delayed_dispatch(version: int, payload: dict) -> dict:
+        if dispatch_callback is not None:
+            return dispatch_callback(version, payload)
+        return engine.dispatch_payload(version, payload)
 
-    def handle(version: int, request: DispatchRequest):
-        try:
-            return engine.dispatch(
-                version,
-                request.pickup,
-                request.dropoff,
-                request.passengers,
-                request.wheelchair,
-                request.pooled_route_km,
-            )
-        except DispatchError as error:
-            raise HTTPException(
-                status_code=error.status, detail=error_payload(error)
-            ) from error
-
-    @app.post("/api/v1/dispatch")
-    def dispatch_v1(request: DispatchRequest):
-        return handle(1, request)
-
-    @app.post("/api/v2/dispatch")
-    def dispatch_v2(request: DispatchRequest):
-        return handle(2, request)
-
-    @app.post("/api/v3/dispatch")
-    def dispatch_v3(request: DispatchRequest):
-        return handle(3, request)
-
-    @app.get("/health")
-    def health():
+    def delayed_health() -> dict:
+        if health_callback is not None:
+            return health_callback()
         return engine.health()
 
-    @app.get("/fleet")
-    def fleet():
-        return {"shuttles": engine.fleet_snapshot()}
-
-    @app.get("/receipts/{receipt_id}/replay")
-    def replay(receipt_id: str):
-        try:
-            return engine.replay_receipt(receipt_id)
-        except DispatchError as error:
-            raise HTTPException(
-                status_code=error.status, detail=error_payload(error)
-            ) from error
-
-    @app.post("/shuttles/{shuttle_id}/release")
-    def release(shuttle_id: str, node_id: str | None = None):
-        try:
-            engine.release(shuttle_id, node_id)
-        except DispatchError as error:
-            raise HTTPException(
-                status_code=error.status, detail=error_payload(error)
-            ) from error
-        return {"ok": True, "shuttle_id": shuttle_id}
-
-    return app
+    return make_server(
+        host,
+        port,
+        delayed_dispatch,
+        delayed_health,
+        fleet_callback=lambda: engine.fleet_snapshot(),
+        release_callback=lambda shuttle_id, node_id: engine.release(shuttle_id, node_id),
+        replay_callback=lambda receipt_id: engine.replay_receipt(receipt_id),
+    )

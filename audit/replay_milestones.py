@@ -6,6 +6,7 @@ Each checkpoint directory carries its own executable probe, and this
 script reports the measured outcome of every probe in DAG order.
 """
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -18,7 +19,8 @@ def main() -> int:
     all_ok = True
     for node in dag["milestones"]:
         folder = ROOT / node["checkpoint"]
-        scripts = sorted(
+        verify_script = folder / "verify.sh"
+        scripts = [verify_script] if verify_script.is_file() else sorted(
             path for path in folder.iterdir() if path.name.startswith("check.")
         )
         if not scripts:
@@ -26,12 +28,17 @@ def main() -> int:
             all_ok = False
             continue
         for script in scripts:
+            command = (
+                ["sh", str(script)] if script.suffix == ".sh"
+                else [sys.executable, str(script)]
+            )
             run = subprocess.run(
-                [sys.executable, str(script)],
+                command,
                 cwd=ROOT,
                 capture_output=True,
                 text=True,
                 timeout=120,
+                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
             )
             output = (run.stdout or run.stderr).strip()
             print(f"{node['probe']}: {'pass' if run.returncode == 0 else 'FAIL'} {output}")

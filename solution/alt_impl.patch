@@ -228,7 +228,7 @@ index 51a7b5c..48996a0 100644
          route_km=round(float(route_km), 6),
          multiplier=float(multiplier),
 diff --git a/environment/app/router_api.py b/environment/app/router_api.py
-index 33ab0ac..c7411df 100644
+index 5c24575..b8fd290 100644
 --- a/environment/app/router_api.py
 +++ b/environment/app/router_api.py
 @@ -23,6 +23,7 @@ from .geofence import Polygon, nodes_inside, route_enters, surge_multiplier
@@ -239,10 +239,10 @@ index 33ab0ac..c7411df 100644
  from .pricing import BASE_FARE_USD, FARE_PER_KM_USD, fare_usd
  from .receipts import ReceiptStore
  from .reporting import dispatch_report, fleet_report
-@@ -65,12 +66,10 @@ class DispatchEngine:
-         self.receipts = self.receipt_store.records
-         self.metrics = MetricsCollector()
+@@ -68,12 +69,10 @@ class DispatchEngine:
          self.events = EventLog()
+         self.schedule = Schedule()
+         self._booking_trips: dict[str, str] = {}
 +        self.policy = PolicyEngine(graph, self.chargers, restricted_polygon, surge_polygon)
  
      def _route(self, version: int, start: str, goal: str):
@@ -254,7 +254,7 @@ index 33ab0ac..c7411df 100644
  
      def dispatch(
          self,
-@@ -117,17 +116,12 @@ class DispatchEngine:
+@@ -120,17 +119,12 @@ class DispatchEngine:
          if trip is None:
              raise DispatchError(422, "no_route")
          path, route_km, minutes = trip
@@ -274,7 +274,7 @@ index 33ab0ac..c7411df 100644
  
          evaluated = []
          soc_rejected = 0
-@@ -136,9 +130,13 @@ class DispatchEngine:
+@@ -139,9 +133,13 @@ class DispatchEngine:
              if approach is None:
                  continue
              approach_km = approach.km
@@ -290,7 +290,7 @@ index 33ab0ac..c7411df 100644
              evaluated.append(
                  (approach_km, shuttle.shuttle_id, shuttle, charger_node, charger_km, final_soc)
              )
-@@ -149,8 +147,8 @@ class DispatchEngine:
+@@ -152,8 +150,8 @@ class DispatchEngine:
          evaluated.sort(key=lambda item: (item[0], item[1]))
          approach_km, _, shuttle, charger_node, charger_km, final_soc = evaluated[0]
  
