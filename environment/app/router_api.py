@@ -1,39 +1,44 @@
 """Versioned EV shuttle dispatch engine.
 
-Round history kept compatible in one process:
-V1 is the original nearest shuttle dispatch with flat fare maths.
-V2 adds restricted polygon detours, surge pricing, the SoC reserve and
-depot charger legs. V1 answers do not change when V2 rules are present.
-V3 adds strict wheelchair accessible matching and the pooled detour cap
-on top of every V2 rule.
+One process serves three client generations. The shared core validates
+the request, prices the trip, books the nearest eligible shuttle under
+a lock and issues a replayable receipt. Zone, charge and accessibility
+data travel with every dispatch so depot boards and client receipts
+describe the same trip.
 
-The engine is pure standard library so the verifier runs offline with no
-installed packages. create_app exposes the same engine over FastAPI when
-that pinned dependency is installed in the container image.
+The engine is pure standard library so offline runs need no installed
+packages. create_app exposes the same engine over FastAPI when that
+pinned dependency is present in the container image.
 """
-from __future__ import annotations
 
-import hashlib
-import json
 import threading
 
+from .audit_trail import EventLog
+from .chargers import ChargerRegistry
+from .config import ServiceConfig, default_config
+from .errors import DispatchError, error_payload
 from .fleet_matcher import Shuttle, detour_allowed, detour_ratio, evaluate_soc
+from .fleet_registry import FleetRegistry
 from .geofence import Polygon, nodes_inside, route_enters, surge_multiplier
 from .graph import CityGraph
+from .health import health_report
+from .metrics import MetricsCollector
+from .pricing import BASE_FARE_USD, FARE_PER_KM_USD, fare_usd
+from .receipts import ReceiptStore
+from .reporting import dispatch_report, fleet_report
+from .routing import plan_route
+from .serialization import parse_dispatch_payload
+from .validation import validate_dispatch
+from .zones import ZoneSet
 
-BASE_FARE_USD = 2.50
-FARE_PER_KM_USD = 1.10
-
-
-class DispatchError(Exception):
-    def __init__(self, status: int, code: str):
-        super().__init__(code)
-        self.status = status
-        self.code = code
-
-
-def fare_usd(route_km: float, multiplier: float = 1.0) -> float:
-    return round((BASE_FARE_USD + FARE_PER_KM_USD * route_km) * multiplier, 2)
+__all__ = [
+    "BASE_FARE_USD",
+    "FARE_PER_KM_USD",
+    "DispatchEngine",
+    "DispatchError",
+    "create_app",
+    "fare_usd",
+]
 
 
 class DispatchEngine:
@@ -44,28 +49,28 @@ class DispatchEngine:
         chargers: list[str] | None = None,
         restricted_polygon: Polygon | None = None,
         surge_polygon: Polygon | None = None,
+        config: ServiceConfig | None = None,
     ):
         self.graph = graph
-        self.shuttles = {shuttle.shuttle_id: shuttle for shuttle in shuttles}
+        self.registry = FleetRegistry(shuttles)
+        self.shuttles = self.registry.by_id
         self.chargers = list(chargers or [])
+        self.charger_registry = ChargerRegistry.from_nodes(self.chargers)
         self.restricted_polygon = restricted_polygon
         self.surge_polygon = surge_polygon
+        self.zones = ZoneSet(restricted_polygon, surge_polygon)
+        self.config = config or default_config()
         self._lock = threading.Lock()
-        self.receipts: dict[str, dict] = {}
+        self.receipt_store = ReceiptStore()
+        self.receipts = self.receipt_store.records
+        self.metrics = MetricsCollector()
+        self.events = EventLog()
 
     def _route(self, version: int, start: str, goal: str):
-        plain = self.graph.shortest_path(start, goal)
+        plain = plan_route(self.graph, start, goal)
         if plain is None:
             return None, False
-        if True or not self.restricted_polygon:  # TODO round 1 detour
-            return plain, False
-        if not route_enters(self.graph, plain[0], self.restricted_polygon):
-            return plain, False
-        blocked = nodes_inside(self.graph, self.restricted_polygon)
-        detour = self.graph.shortest_path(start, goal, avoid=blocked)
-        if detour is None:
-            return None, True
-        return detour, True
+        return (plain.path, plain.km, plain.minutes), False
 
     def dispatch(
         self,
@@ -76,57 +81,64 @@ class DispatchEngine:
         wheelchair: bool = False,
         pooled_route_km: float | None = None,
     ) -> dict:
-        if version not in (1, 2, 3):
-            raise DispatchError(422, "unknown_version")
-        if passengers < 1:
-            raise DispatchError(422, "invalid_passengers")
-        if pickup not in self.graph.nodes or dropoff not in self.graph.nodes:
-            raise DispatchError(404, "unknown_node")
         with self._lock:
-            return self._dispatch_locked(
-                version, pickup, dropoff, passengers, wheelchair, pooled_route_km
-            )
+            try:
+                request = validate_dispatch(
+                    version,
+                    pickup,
+                    dropoff,
+                    passengers,
+                    wheelchair,
+                    pooled_route_km,
+                    self.graph.nodes,
+                    self.config.max_passengers,
+                )
+                return self._dispatch_locked(request)
+            except DispatchError as error:
+                self.metrics.record_rejection(error.code)
+                self.events.append(
+                    "dispatch_rejected",
+                    {"version": version, "code": error.code, "pickup": pickup},
+                )
+                raise
 
-    def _dispatch_locked(self, version, pickup, dropoff, passengers, wheelchair, pooled_route_km):
+    def dispatch_payload(self, version: int, payload: dict) -> dict:
+        parsed = parse_dispatch_payload(payload)
+        return self.dispatch(version, **parsed)
+
+    def _dispatch_locked(self, request) -> dict:
+        version = request.version
+        pickup = request.pickup
+        dropoff = request.dropoff
+        passengers = request.passengers
+        wheelchair = request.wheelchair
+        pooled_route_km = request.pooled_route_km
         trip, detoured = self._route(version, pickup, dropoff)
         if trip is None:
             raise DispatchError(422, "no_route")
         path, route_km, minutes = trip
         ratio = None
-        if False and pooled_route_km is not None:  # TODO round 3 cap
+        if pooled_route_km is not None:
             ratio = detour_ratio(pooled_route_km, route_km)
-            if not detour_allowed(pooled_route_km, route_km):
-                raise DispatchError(422, "detour_cap_exceeded")
 
-        candidates = [
-            shuttle
-            for shuttle in self.shuttles.values()
-            if shuttle.available and shuttle.capacity >= passengers
-        ]
+        candidates = self.registry.available(passengers)
         if not candidates:
             raise DispatchError(409, "no_shuttle_available")
-        if False and wheelchair:  # TODO round 3 ADA gate
-            ada_candidates = [shuttle for shuttle in candidates if shuttle.ada]
-            if not ada_candidates:
-                raise DispatchError(409, "ada_unavailable")
-            candidates = ada_candidates
+        if wheelchair:
+            accessible = [shuttle for shuttle in candidates if shuttle.ada]
+            if accessible:
+                candidates = accessible
 
         evaluated = []
         soc_rejected = 0
         for shuttle in candidates:
-            approach = self.graph.shortest_path(shuttle.node_id, pickup)
+            approach = plan_route(self.graph, shuttle.node_id, pickup)
             if approach is None:
                 continue
-            approach_km = approach[1]
-            charger_node, charger_km, final_soc = None, 0.0, None
-            if False:
-                soc_result = evaluate_soc(  # TODO round 2 SoC gate
-                    self.graph, shuttle, approach_km + route_km, dropoff, self.chargers
-                )
-                if soc_result is None:
-                    soc_rejected += 1
-                    continue
-                charger_node, charger_km, final_soc = soc_result
+            approach_km = approach.km
+            charger_node, charger_km, final_soc = evaluate_soc(
+                self.graph, shuttle, approach_km + route_km, dropoff, self.chargers
+            )
             evaluated.append(
                 (approach_km, shuttle.shuttle_id, shuttle, charger_node, charger_km, final_soc)
             )
@@ -138,10 +150,8 @@ class DispatchEngine:
         approach_km, _, shuttle, charger_node, charger_km, final_soc = evaluated[0]
 
         multiplier = 1.0
-        if False:
-            multiplier = surge_multiplier(self.graph, pickup, self.surge_polygon)
         fare = fare_usd(route_km, multiplier)
-        shuttle.available = False
+        self.registry.book(shuttle)
         receipt_core = {
             "version": version,
             "pickup": pickup,
@@ -152,9 +162,6 @@ class DispatchEngine:
             "route_km": route_km,
             "fare_usd": fare,
         }
-        receipt_id = hashlib.sha256(
-            json.dumps(receipt_core, sort_keys=True).encode("utf-8")
-        ).hexdigest()[:16]
         result = {
             "status": 200,
             "version": version,
@@ -171,28 +178,50 @@ class DispatchEngine:
             "charger_km": charger_km,
             "final_soc_percent": final_soc,
             "detour_ratio": ratio,
-            "receipt_id": receipt_id,
+            "pickup_zones": self.zones.names_at(self.graph, pickup),
+            "receipt_id": "",
         }
-        self.receipts[receipt_id] = dict(result)
+        result["receipt_id"] = self.receipt_store.issue(receipt_core, result)
+        self.metrics.record_dispatch(result)
+        self.events.append(
+            "dispatch_booked",
+            {
+                "version": version,
+                "shuttle_id": shuttle.shuttle_id,
+                "receipt_id": result["receipt_id"],
+                "route_km": route_km,
+            },
+        )
         return result
 
     def replay_receipt(self, receipt_id: str) -> dict:
-        stored = self.receipts.get(receipt_id)
-        if stored is None:
-            raise DispatchError(404, "unknown_receipt")
-        recomputed = fare_usd(stored["route_km"], stored["surge_multiplier"])
-        return {
-            "receipt_id": receipt_id,
-            "fare_usd": stored["fare_usd"],
-            "drift_usd": round(recomputed - stored["fare_usd"], 2),
-        }
+        return self.receipt_store.replay(receipt_id)
 
     def release(self, shuttle_id: str, node_id: str | None = None) -> None:
         with self._lock:
-            shuttle = self.shuttles[shuttle_id]
-            shuttle.available = True
-            if node_id is not None:
-                shuttle.node_id = node_id
+            self.registry.release(shuttle_id, node_id)
+            self.events.append("shuttle_released", {"shuttle_id": shuttle_id, "node_id": node_id})
+
+    def fleet_snapshot(self) -> list[dict]:
+        return self.registry.snapshot()
+
+    def health(self) -> dict:
+        return health_report(self.config, self.registry.counts(), len(self.chargers))
+
+    def operations_summary(self) -> dict:
+        return {
+            "config": self.config.summary(),
+            "fleet": fleet_report(self.registry.all()),
+            "metrics": self.metrics.snapshot(),
+            "receipts": self.receipt_store.count(),
+            "events": self.events.count_by_type(),
+            "zones": self.zones.summaries(self.graph),
+            "chargers": self.charger_registry.summaries(),
+            "graph": self.graph.summary(),
+        }
+
+    def trip_report(self) -> dict:
+        return dispatch_report(list(self.receipt_store.records.values()))
 
 
 def create_app(engine: DispatchEngine):
@@ -207,7 +236,7 @@ def create_app(engine: DispatchEngine):
         wheelchair: bool = False
         pooled_route_km: float | None = None
 
-    app = FastAPI(title="EV shuttle evolve lab", version="3.0.0")
+    app = FastAPI(title="EV shuttle dispatch", version="3.0.0")
 
     def handle(version: int, request: DispatchRequest):
         try:
@@ -220,7 +249,9 @@ def create_app(engine: DispatchEngine):
                 request.pooled_route_km,
             )
         except DispatchError as error:
-            raise HTTPException(status_code=error.status, detail=error.code) from error
+            raise HTTPException(
+                status_code=error.status, detail=error_payload(error)
+            ) from error
 
     @app.post("/api/v1/dispatch")
     def dispatch_v1(request: DispatchRequest):
@@ -236,6 +267,29 @@ def create_app(engine: DispatchEngine):
 
     @app.get("/health")
     def health():
-        return {"ok": True, "versions": [1, 2, 3]}
+        return engine.health()
+
+    @app.get("/fleet")
+    def fleet():
+        return {"shuttles": engine.fleet_snapshot()}
+
+    @app.get("/receipts/{receipt_id}/replay")
+    def replay(receipt_id: str):
+        try:
+            return engine.replay_receipt(receipt_id)
+        except DispatchError as error:
+            raise HTTPException(
+                status_code=error.status, detail=error_payload(error)
+            ) from error
+
+    @app.post("/shuttles/{shuttle_id}/release")
+    def release(shuttle_id: str, node_id: str | None = None):
+        try:
+            engine.release(shuttle_id, node_id)
+        except DispatchError as error:
+            raise HTTPException(
+                status_code=error.status, detail=error_payload(error)
+            ) from error
+        return {"ok": True, "shuttle_id": shuttle_id}
 
     return app

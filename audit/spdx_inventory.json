@@ -13,6 +13,12 @@
       "role": "database base image postgres:16-alpine"
     },
     {
+      "name": "redis",
+      "version": "7.2",
+      "spdx": "BSD-3-Clause",
+      "role": "cache base image redis:7.2-alpine"
+    },
+    {
       "name": "fastapi",
       "version": "0.115.6",
       "spdx": "MIT",
@@ -50,5 +56,9 @@
     }
   ],
   "copyleft_hits": [],
-  "all_permissive": true
+  "all_permissive": true,
+  "starter_source_files": 25,
+  "starter_source_bytes": 70661,
+  "starter_duplicate_line_rate": 0.1665,
+  "patch_similarity": 0.2898
 }

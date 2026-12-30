@@ -1,21 +1,24 @@
 # EV shuttle multi round evolution lab
 
 You maintain a synthetic urban EV shuttle dispatch engine. The starter in
-environment/app already serves the original V1 behaviour. Three coupled
+environment/app serves the original V1 behaviour. Three coupled
 rounds of product change must land without breaking older clients. Work
 only inside environment/app. The tests, solution and audit folders are
 not mounted in the solve container.
 
 ## Clean room runbook
 
-Build once, then run the verifier container with no network at runtime:
+Build once with pinned images and packages, then run the application
+against its Postgres and Redis sidecars on the internal network. The
+application image carries the starter, its fixtures and this brief.
 
     docker compose build
-    docker compose run --rm verifier
+    docker compose run --rm app
 
 Local sandbox equivalent, standard library only:
 
-    bash audit/verify_all.sh
+    python3 -m app.cli summary
+    bash tests/test.sh
 
 Teardown is one command and leaves no volumes behind:
 

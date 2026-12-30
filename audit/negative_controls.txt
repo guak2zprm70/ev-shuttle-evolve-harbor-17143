@@ -1,6 +1,6 @@
-partial_round1_only: rejected=true suite_tail=FAILED (failures=15)
+partial_round1_only: rejected=true suite_tail=FAILED (failures=11)
 ignore_soc_reserve: rejected=true suite_tail=FAILED (failures=2)
-ignore_ada_matching: rejected=true suite_tail=FAILED (failures=2)
+ignore_ada_matching: rejected=true suite_tail=FAILED (failures=1)
 break_v1_parity_with_surge: rejected=true suite_tail=FAILED (failures=1)
 ignore_detour_cap: rejected=true suite_tail=FAILED (failures=1)
 all_controls_rejected=true controls=5

@@ -4,11 +4,12 @@ Coordinates are kilometres on a synthetic local plane. Edge lengths are
 kilometres and are never shorter than the straight line distance in the
 seeded city, which keeps the scaled Euclidean heuristic admissible.
 """
-from __future__ import annotations
 
 import heapq
 import math
 from dataclasses import dataclass, field
+
+MINUTES_PER_KM = 2.4
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,9 @@ class Node:
     node_id: str
     x_km: float
     y_km: float
+
+    def distance_to(self, other: "Node") -> float:
+        return math.hypot(other.x_km - self.x_km, other.y_km - self.y_km)
 
 
 @dataclass(frozen=True)
@@ -39,11 +43,79 @@ class CityGraph:
             raise KeyError("edge endpoint is not a known node")
         if km <= 0:
             raise ValueError("edge km must be positive")
-        travel = float(minutes) if minutes is not None else km * 2.4
+        travel = float(minutes) if minutes is not None else km * MINUTES_PER_KM
         self.adjacency[left].append(Edge(right, float(km), travel))
         self.adjacency[right].append(Edge(left, float(km), travel))
         for node_id in (left, right):
             self.adjacency[node_id].sort(key=lambda edge: (edge.target, edge.km))
+
+    def neighbours(self, node_id: str) -> list[str]:
+        return [edge.target for edge in self.adjacency.get(node_id, [])]
+
+    def degree(self, node_id: str) -> int:
+        return len(self.adjacency.get(node_id, []))
+
+    def edge_km(self, left: str, right: str) -> float | None:
+        matches = [edge.km for edge in self.adjacency.get(left, []) if edge.target == right]
+        return min(matches) if matches else None
+
+    def edge_count(self) -> int:
+        return sum(len(edges) for edges in self.adjacency.values()) // 2
+
+    def bounds(self) -> tuple[float, float, float, float] | None:
+        if not self.nodes:
+            return None
+        xs = [node.x_km for node in self.nodes.values()]
+        ys = [node.y_km for node in self.nodes.values()]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def nearest_node(self, x_km: float, y_km: float) -> str | None:
+        if not self.nodes:
+            return None
+        return min(
+            self.nodes.values(),
+            key=lambda node: (math.hypot(node.x_km - x_km, node.y_km - y_km), node.node_id),
+        ).node_id
+
+    def components(self) -> list[set[str]]:
+        unseen = set(self.nodes)
+        groups = []
+        while unseen:
+            seed = min(unseen)
+            stack = [seed]
+            group = set()
+            while stack:
+                current = stack.pop()
+                if current in group:
+                    continue
+                group.add(current)
+                stack.extend(self.neighbours(current))
+            unseen -= group
+            groups.append(group)
+        return groups
+
+    def is_connected(self) -> bool:
+        return len(self.components()) <= 1
+
+    def validate(self) -> list[str]:
+        problems = []
+        for source, edges in self.adjacency.items():
+            if source not in self.nodes:
+                problems.append(f"adjacency for unknown node {source}")
+            for edge in edges:
+                if edge.target not in self.nodes:
+                    problems.append(f"edge to unknown node {edge.target}")
+                if edge.km <= 0:
+                    problems.append(f"non positive edge from {source}")
+        return problems
+
+    def summary(self) -> dict:
+        return {
+            "nodes": len(self.nodes),
+            "edges": self.edge_count(),
+            "connected": self.is_connected(),
+            "bounds": self.bounds(),
+        }
 
     def _heuristic_scale(self) -> float:
         scale = 1.0
@@ -51,7 +123,7 @@ class CityGraph:
             start = self.nodes[source]
             for edge in edges:
                 end = self.nodes[edge.target]
-                straight = math.hypot(end.x_km - start.x_km, end.y_km - start.y_km)
+                straight = start.distance_to(end)
                 if straight > 0:
                     scale = min(scale, edge.km / straight)
         return scale
@@ -71,8 +143,7 @@ class CityGraph:
         target = self.nodes[goal]
 
         def estimate(node_id: str) -> float:
-            node = self.nodes[node_id]
-            return scale * math.hypot(target.x_km - node.x_km, target.y_km - node.y_km)
+            return scale * self.nodes[node_id].distance_to(target)
 
         frontier: list[tuple[float, float, str]] = [(estimate(start), 0.0, start)]
         best_km: dict[str, float] = {start: 0.0}

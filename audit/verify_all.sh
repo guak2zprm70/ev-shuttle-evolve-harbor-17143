@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Clean room verification. Runs offline with the Python standard library.
-# Container path: docker compose build, then docker compose run --rm verifier
+# Container path: docker compose build, then docker compose run --rm app
 # Local path: bash audit/verify_all.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -8,11 +8,12 @@ cd "$ROOT"
 mkdir -p audit
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+export PYTHONDONTWRITEBYTECODE=1
 fail=0
 
 copy_repo() {
   mkdir -p "$1"
-  tar --exclude='./.git' --exclude='__pycache__' --exclude='.pytest_cache' -cf - . | (cd "$1" && tar -xf -)
+  tar --exclude='./.git' --exclude='__pycache__' --exclude='.pytest_cache' --exclude='.ruff_cache' -cf - . | (cd "$1" && tar -xf -)
 }
 
 run_suite() {
@@ -51,6 +52,18 @@ echo "alt_exit=$alt_code" >> audit/alt_impl_result.txt
 tail -n 4 audit/alt_impl_result.txt
 if [ "$alt_code" -ne 0 ]; then echo "ERROR alt failed"; fail=1; fi
 
+echo "== solve script modes =="
+copy_repo "$WORK/solve_reference"
+(cd "$WORK/solve_reference" && bash solution/solve.sh > "$WORK/solve_reference.log" 2>&1)
+solve_ref_code=$?
+tail -n 3 "$WORK/solve_reference.log"
+if [ "$solve_ref_code" -ne 0 ]; then echo "ERROR solve reference failed"; fail=1; fi
+copy_repo "$WORK/solve_alt_target"
+ALT=1 bash "$ROOT/solution/solve.sh" "$WORK/solve_alt_target" > "$WORK/solve_alt.log" 2>&1
+solve_alt_code=$?
+tail -n 3 "$WORK/solve_alt.log"
+if [ "$solve_alt_code" -ne 0 ]; then echo "ERROR solve alt target failed"; fail=1; fi
+
 echo "== negative controls =="
 python3 audit/run_negative_controls.py || fail=1
 
@@ -63,11 +76,51 @@ python3 audit/verify_milestones.py || fail=1
 echo "== compliance scan =="
 python3 audit/scan_compliance.py || fail=1
 
-echo "== anti cheat suite on reference =="
-(cd "$WORK/reference" && python3 -m unittest discover -s tests -p 'test_anti_cheat.py' 2>&1) | tail -n 3
+echo "== clean isolated replay report =="
+python3 - "$nop_code" "$ref_code" "$alt_code" "$solve_ref_code" "$solve_alt_code" "$replay_code" <<'PYEOF'
+import datetime
+import json
+import pathlib
+import sys
+
+labels = ["nop", "oracle", "alt", "solve_reference", "solve_alt_target", "milestone_replay"]
+codes = [int(value) for value in sys.argv[1:]]
+stamp = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+entries = [
+    {"timestamp": stamp, "stage": label, "exit_code": code}
+    for label, code in zip(labels, codes)
+]
+pathlib.Path("audit/isolated_replay_log.jsonl").write_text(
+    "".join(json.dumps(entry, sort_keys=True) + "\n" for entry in entries),
+    encoding="utf-8",
+)
+lines = [
+    "# Clean isolated replay report",
+    "",
+    "Each stage ran in a fresh temporary copy of this tree with no",
+    "network use and no installed packages beyond the standard library.",
+    "The starter copy received no patch, the oracle copy received",
+    "solution/reference.patch, and the alternative copy received",
+    "solution/alt_impl.patch. Solve script stages exercised the no",
+    "argument form and the ALT target path form. Milestone replay ran",
+    "every checkpoint script inside the oracle copy.",
+    "",
+]
+for entry in entries:
+    lines.append(f"stage {entry['stage']} exit {entry['exit_code']} at {stamp}")
+lines.append("")
+lines.append("Recorded outputs sit beside this report in audit/nop_result.txt,")
+lines.append("audit/oracle_result.txt, audit/alt_impl_result.txt and")
+lines.append("audit/milestone_replay.txt. Mutation and negative control")
+lines.append("outcomes are recorded by their own scripts in the same folder.")
+pathlib.Path("audit/clean_replay_report.md").write_text(
+    "\n".join(lines) + "\n", encoding="utf-8"
+)
+print("replay report written")
+PYEOF
 
 echo "== sha256 sums =="
-find . -type f -not -path './.git/*' -not -path '*/__pycache__/*' -not -name 'SHA256SUMS' -print0 \
+find . -type f -not -path './.git/*' -not -path '*/__pycache__/*' -not -name '*.pyc' -not -name 'SHA256SUMS' -print0 \
   | sort -z | xargs -0 sha256sum > "$WORK/SHA256SUMS.tmp"
 sed -i 's|  \./|  |' "$WORK/SHA256SUMS.tmp"
 mv "$WORK/SHA256SUMS.tmp" audit/SHA256SUMS

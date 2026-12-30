@@ -1,4 +1,4 @@
-m1_v1_baseline: pass
-m2_geofence_detour: pass
-m3_soc_reserve: pass
-m4_ada_and_detour_cap: pass
+m1_v1_baseline: pass {"detail": {"fare_usd": 9.1, "route_km": 6.0}, "milestone_id": "M1", "ok": true, "probe": "m1_v1_baseline"}
+m2_geofence_detour: pass {"detail": {"path": ["a", "d", "c"], "surge_multiplier": 1.5}, "milestone_id": "M2", "ok": true, "probe": "m2_geofence_detour"}
+m3_soc_reserve: pass {"detail": {"final_soc_percent": 15.0, "rejected": true}, "milestone_id": "M3", "ok": true, "probe": "m3_soc_reserve"}
+m4_ada_and_detour_cap: pass {"detail": {"detour_ratio": 1.35, "shuttle_id": "lift"}, "milestone_id": "M4", "ok": true, "probe": "m4_ada_and_detour_cap"}

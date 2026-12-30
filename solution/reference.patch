@@ -1,34 +1,19 @@
---- a/environment/app/geofence.py
-+++ b/environment/app/geofence.py
-@@ -20,8 +20,6 @@
- 
- 
- def point_in_polygon(point: Point, polygon: Polygon) -> bool:
--    # TODO round 1: polygon containment not implemented in the starter.
--    return False
-     if len(polygon) < 3:
-         return False
-     x_value, y_value = point
-@@ -61,5 +59,5 @@
-         return 1.0
-     node = graph.nodes[pickup]
-     if point_in_polygon((node.x_km, node.y_km), surge_polygon):
--        return 1.0  # TODO round 1: surge pricing
-+        return SURGE_MULTIPLIER
-     return 1.0
+diff --git a/environment/app/fleet_matcher.py b/environment/app/fleet_matcher.py
+index c33cc81..d9fbdd2 100644
 --- a/environment/app/fleet_matcher.py
 +++ b/environment/app/fleet_matcher.py
-@@ -38,8 +38,22 @@
+@@ -62,8 +62,23 @@ def ranked_chargers(graph, dropoff: str, chargers: list[str]) -> list[tuple[str,
  
  
  def evaluate_soc(graph, shuttle: Shuttle, trip_km: float, dropoff: str, chargers: list[str]):
--    # TODO round 2: reserve gate and charger leg not implemented yet.
+-    """Estimate charge at dropoff for the dispatch board."""
 -    return None, 0.0, soc_after(shuttle.soc_percent, trip_km)
-+    """Return charger node, charger km and final pre charge SoC, or None.
++    """Plan charge for a trip, inserting a depot leg when required.
 +
-+    A charger leg is inserted when the post trip SoC would fall below the
-+    trigger. The shuttle must still hold the reserve after reaching that
-+    charger. Exact reserve equality is serviceable.
++    Returns the charger node, charger kilometres and the charge held on
++    arrival there, or None when the reserve cannot be honoured. Exact
++    reserve equality is serviceable, and a charger leg is inserted
++    only when post trip charge falls below the trigger level.
 +    """
 +    post_trip = soc_after(shuttle.soc_percent, trip_km)
 +    if post_trip >= CHARGER_TRIGGER_PERCENT:
@@ -43,58 +28,105 @@
  
  
  def detour_ratio(pooled_km: float, direct_km: float) -> float:
-@@ -49,4 +63,4 @@
+@@ -73,7 +88,7 @@ def detour_ratio(pooled_km: float, direct_km: float) -> float:
  
  
  def detour_allowed(pooled_km: float, direct_km: float) -> bool:
--    return True  # TODO round 3: pooled detour cap
+-    return detour_ratio(pooled_km, direct_km) <= POOLED_GUIDANCE_RATIO + 1e-9
 +    return detour_ratio(pooled_km, direct_km) <= DETOUR_CAP + 1e-9
+ 
+ 
+ def eligible_shuttles(shuttles, passengers: int) -> list[Shuttle]:
+diff --git a/environment/app/geofence.py b/environment/app/geofence.py
+index 53333fe..b1b1e6e 100644
+--- a/environment/app/geofence.py
++++ b/environment/app/geofence.py
+@@ -38,7 +38,7 @@ def point_in_polygon(point: Point, polygon: Polygon) -> bool:
+     if len(polygon) < 3:
+         return False
+     if point_on_boundary(point, polygon):
+-        return False
++        return True
+     x_value, y_value = point
+     inside = False
+     previous = polygon[-1]
+diff --git a/environment/app/router_api.py b/environment/app/router_api.py
+index 33ab0ac..4b4bba9 100644
 --- a/environment/app/router_api.py
 +++ b/environment/app/router_api.py
-@@ -57,7 +57,7 @@
-         plain = self.graph.shortest_path(start, goal)
+@@ -17,7 +17,7 @@ from .audit_trail import EventLog
+ from .chargers import ChargerRegistry
+ from .config import ServiceConfig, default_config
+ from .errors import DispatchError, error_payload
+-from .fleet_matcher import Shuttle, detour_allowed, detour_ratio, evaluate_soc
++from .fleet_matcher import Shuttle, detour_allowed, detour_ratio, evaluate_soc, soc_after
+ from .fleet_registry import FleetRegistry
+ from .geofence import Polygon, nodes_inside, route_enters, surge_multiplier
+ from .graph import CityGraph
+@@ -70,7 +70,15 @@ class DispatchEngine:
+         plain = plan_route(self.graph, start, goal)
          if plain is None:
              return None, False
--        if True or not self.restricted_polygon:  # TODO round 1 detour
+-        return (plain.path, plain.km, plain.minutes), False
 +        if version == 1 or not self.restricted_polygon:
-             return plain, False
-         if not route_enters(self.graph, plain[0], self.restricted_polygon):
-             return plain, False
-@@ -93,7 +93,7 @@
-             raise DispatchError(422, "no_route")
-         path, route_km, minutes = trip
++            return (plain.path, plain.km, plain.minutes), False
++        if not route_enters(self.graph, plain.path, self.restricted_polygon):
++            return (plain.path, plain.km, plain.minutes), False
++        blocked = nodes_inside(self.graph, self.restricted_polygon)
++        detour = plan_route(self.graph, start, goal, avoid=blocked)
++        if detour is None:
++            return None, True
++        return (detour.path, detour.km, detour.minutes), True
+ 
+     def dispatch(
+         self,
+@@ -120,11 +128,18 @@ class DispatchEngine:
          ratio = None
--        if False and pooled_route_km is not None:  # TODO round 3 cap
-+        if version == 3 and pooled_route_km is not None:
+         if pooled_route_km is not None:
              ratio = detour_ratio(pooled_route_km, route_km)
-             if not detour_allowed(pooled_route_km, route_km):
-                 raise DispatchError(422, "detour_cap_exceeded")
-@@ -105,7 +105,7 @@
-         ]
++            if version == 3 and not detour_allowed(pooled_route_km, route_km):
++                raise DispatchError(422, "detour_cap_exceeded")
+ 
+         candidates = self.registry.available(passengers)
          if not candidates:
              raise DispatchError(409, "no_shuttle_available")
--        if False and wheelchair:  # TODO round 3 ADA gate
+-        if wheelchair:
 +        if version == 3 and wheelchair:
-             ada_candidates = [shuttle for shuttle in candidates if shuttle.ada]
-             if not ada_candidates:
-                 raise DispatchError(409, "ada_unavailable")
-@@ -119,8 +119,8 @@
++            accessible = [shuttle for shuttle in candidates if shuttle.ada]
++            if not accessible:
++                raise DispatchError(409, "ada_unavailable")
++            candidates = accessible
++        elif wheelchair:
+             accessible = [shuttle for shuttle in candidates if shuttle.ada]
+             if accessible:
+                 candidates = accessible
+@@ -136,9 +151,17 @@ class DispatchEngine:
+             if approach is None:
                  continue
-             approach_km = approach[1]
-             charger_node, charger_km, final_soc = None, 0.0, None
--            if False:
--                soc_result = evaluate_soc(  # TODO round 2 SoC gate
+             approach_km = approach.km
+-            charger_node, charger_km, final_soc = evaluate_soc(
+-                self.graph, shuttle, approach_km + route_km, dropoff, self.chargers
+-            )
 +            if version >= 2:
 +                soc_result = evaluate_soc(
-                     self.graph, shuttle, approach_km + route_km, dropoff, self.chargers
-                 )
-                 if soc_result is None:
-@@ -138,7 +138,7 @@
++                    self.graph, shuttle, approach_km + route_km, dropoff, self.chargers
++                )
++                if soc_result is None:
++                    soc_rejected += 1
++                    continue
++                charger_node, charger_km, final_soc = soc_result
++            else:
++                charger_node, charger_km = None, 0.0
++                final_soc = soc_after(shuttle.soc_percent, approach_km + route_km)
+             evaluated.append(
+                 (approach_km, shuttle.shuttle_id, shuttle, charger_node, charger_km, final_soc)
+             )
+@@ -149,7 +172,7 @@ class DispatchEngine:
+         evaluated.sort(key=lambda item: (item[0], item[1]))
          approach_km, _, shuttle, charger_node, charger_km, final_soc = evaluated[0]
  
-         multiplier = 1.0
--        if False:
-+        if version >= 2:
-             multiplier = surge_multiplier(self.graph, pickup, self.surge_polygon)
+-        multiplier = 1.0
++        multiplier = surge_multiplier(self.graph, pickup, self.surge_polygon) if version >= 2 else 1.0
          fare = fare_usd(route_km, multiplier)
-         shuttle.available = False
+         self.registry.book(shuttle)
+         receipt_core = {

@@ -4,8 +4,24 @@ services:
     image: ev-shuttle-evolve-harbor-17143:local
     command: ["python3", "-m", "app.seed_city"]
     working_dir: /workspace/environment
-    volumes:
-      - ./environment:/workspace/environment:ro
+    environment:
+      SHUTTLE_DB_HOST: db
+      SHUTTLE_DB_PORT: "5432"
+      SHUTTLE_DB_NAME: shuttle_lab
+      SHUTTLE_CACHE_HOST: cache
+      SHUTTLE_CACHE_PORT: "6379"
+      SHUTTLE_ENVIRONMENT_NAME: lab
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-m", "app.cli", "health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
     networks:
       - labnet
     mem_limit: 768m
@@ -17,18 +33,34 @@ services:
       POSTGRES_USER: shuttle
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
-      - ./environment/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - ./environment/db/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./environment/db/migrations/001_operating_indexes.sql:/docker-entrypoint-initdb.d/002_operating_indexes.sql:ro
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shuttle -d shuttle_lab"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
     networks:
       - labnet
     mem_limit: 768m
     cpus: 1.0
-  verifier:
-    build: .
-    image: ev-shuttle-evolve-harbor-17143:local
-    command: ["bash", "audit/verify_all.sh"]
-    network_mode: none
-    mem_limit: 1536m
-    cpus: 2.0
+  cache:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "no", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+    networks:
+      - labnet
+    mem_limit: 256m
+    cpus: 0.5
 networks:
   labnet:
     internal: true
+volumes:
+  db_data:

@@ -1,9 +1,9 @@
 {
-  "total_mutants": 28,
-  "killed": 28,
+  "total_mutants": 38,
+  "killed": 38,
   "survived": 0,
   "kill_rate_percent": 100.0,
-  "duration_seconds": 2.473,
+  "duration_seconds": 3.492,
   "results": [
     {
       "mutant": "graph_minutes_factor",
@@ -17,6 +17,11 @@
     },
     {
       "mutant": "graph_avoid_ignored",
+      "file": "environment/app/graph.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "graph_edge_count",
       "file": "environment/app/graph.py",
       "status": "killed"
     },
@@ -37,27 +42,32 @@
     },
     {
       "mutant": "soc_per_km",
-      "file": "environment/app/fleet_matcher.py",
+      "file": "environment/app/battery.py",
       "status": "killed"
     },
     {
       "mutant": "soc_reserve_lower",
-      "file": "environment/app/fleet_matcher.py",
+      "file": "environment/app/battery.py",
       "status": "killed"
     },
     {
       "mutant": "soc_reserve_higher",
-      "file": "environment/app/fleet_matcher.py",
+      "file": "environment/app/battery.py",
       "status": "killed"
     },
     {
       "mutant": "charger_trigger_lower",
-      "file": "environment/app/fleet_matcher.py",
+      "file": "environment/app/battery.py",
       "status": "killed"
     },
     {
       "mutant": "charger_trigger_higher",
-      "file": "environment/app/fleet_matcher.py",
+      "file": "environment/app/battery.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "battery_charge_minutes",
+      "file": "environment/app/battery.py",
       "status": "killed"
     },
     {
@@ -76,13 +86,28 @@
       "status": "killed"
     },
     {
+      "mutant": "capacity_strict",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "availability_ignored",
+      "file": "environment/app/fleet_matcher.py",
+      "status": "killed"
+    },
+    {
       "mutant": "base_fare",
-      "file": "environment/app/router_api.py",
+      "file": "environment/app/pricing.py",
       "status": "killed"
     },
     {
       "mutant": "fare_per_km",
-      "file": "environment/app/router_api.py",
+      "file": "environment/app/pricing.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "fare_multiplier_ignored",
+      "file": "environment/app/pricing.py",
       "status": "killed"
     },
     {
@@ -111,16 +136,6 @@
       "status": "killed"
     },
     {
-      "mutant": "capacity_strict",
-      "file": "environment/app/router_api.py",
-      "status": "killed"
-    },
-    {
-      "mutant": "availability_ignored",
-      "file": "environment/app/router_api.py",
-      "status": "killed"
-    },
-    {
       "mutant": "surge_v3_only",
       "file": "environment/app/router_api.py",
       "status": "killed"
@@ -142,7 +157,42 @@
     },
     {
       "mutant": "receipt_drift",
-      "file": "environment/app/router_api.py",
+      "file": "environment/app/receipts.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "receipt_id_length",
+      "file": "environment/app/receipts.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "config_db_port",
+      "file": "environment/app/config.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "schedule_overlap",
+      "file": "environment/app/scheduling.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "metrics_success_rate",
+      "file": "environment/app/metrics.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "seed_fleet_size",
+      "file": "environment/app/seed_city.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "validation_passenger_cap",
+      "file": "environment/app/validation.py",
+      "status": "killed"
+    },
+    {
+      "mutant": "routing_eta_boarding",
+      "file": "environment/app/routing.py",
       "status": "killed"
     }
   ]

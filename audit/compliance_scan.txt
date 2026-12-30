@@ -1,4 +1,7 @@
-scanned_dependencies=8
-copyleft_hits=0
-sensitive_or_pii_hits=0
+scanned_dependencies=9
+starter_source_files=25
+starter_source_bytes=70661
+starter_duplicate_line_rate=0.1665
+patch_similarity=0.2898
+compliance_hits=0
 result=clean

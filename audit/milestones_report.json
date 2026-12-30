@@ -7,12 +7,18 @@
   ],
   "acyclic": true,
   "checkpoints": [
-    "m1",
-    "m2",
-    "m3",
-    "m4"
+    "checkpoints/m1",
+    "checkpoints/m2",
+    "checkpoints/m3",
+    "checkpoints/m4"
   ],
-  "trace_entries": 5,
+  "trace_entries": 4,
+  "trace_milestones": [
+    "M1",
+    "M2",
+    "M3",
+    "M4"
+  ],
   "errors": [],
   "ok": true
 }

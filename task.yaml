@@ -26,7 +26,12 @@ solution:
 tests:
   behavior: tests/test_outputs.py
   anti_cheat: tests/test_anti_cheat.py
-  runner: python3 -m unittest discover -s tests
+  runner: bash tests/test.sh
+  suites:
+    - tests/test_outputs.py
+    - tests/test_modules.py
+    - tests/test_operations.py
+    - tests/test_anti_cheat.py
 milestones:
   dag: milestones/DAG.json
   trace: milestones/trace.jsonl

@@ -1,0 +1,6 @@
+{"exit_code": 1, "stage": "nop", "timestamp": "2026-12-30T12:41:31.245143Z"}
+{"exit_code": 0, "stage": "oracle", "timestamp": "2026-12-30T12:41:31.245143Z"}
+{"exit_code": 0, "stage": "alt", "timestamp": "2026-12-30T12:41:31.245143Z"}
+{"exit_code": 0, "stage": "solve_reference", "timestamp": "2026-12-30T12:41:31.245143Z"}
+{"exit_code": 0, "stage": "solve_alt_target", "timestamp": "2026-12-30T12:41:31.245143Z"}
+{"exit_code": 0, "stage": "milestone_replay", "timestamp": "2026-12-30T12:41:31.245143Z"}

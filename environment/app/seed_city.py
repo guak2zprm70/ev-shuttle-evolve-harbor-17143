@@ -1,20 +1,41 @@
-"""Deterministic synthetic city. Seed 417143, no real trip data."""
-from __future__ import annotations
+"""Deterministic synthetic city used by the lab and container checks.
 
+Seed 417143 drives fleet placement and charge levels. The street grid,
+depot chargers and operating zones are fixed geometry, and every record
+is generated locally with no passenger or map data from outside.
+"""
+
+import json
 import random
 
+from .chargers import ChargerRegistry
 from .fleet_matcher import Shuttle
 from .graph import CityGraph
+from .reporting import fleet_report
 from .router_api import DispatchEngine
 
 SEED = 417143
 COLUMNS = 25
 ROWS = 24
 SPACING_KM = 0.8
+FLEET_SIZE = 45
+DISTRICT_COLUMNS = ("west", "central", "east")
 
 
 def node_id(column: int, row: int) -> str:
     return f"n{column:02d}_{row:02d}"
+
+
+def parse_node_id(value: str) -> tuple[int, int]:
+    column_text, row_text = value[1:].split("_", 1)
+    return int(column_text), int(row_text)
+
+
+def district_for_node(value: str) -> str:
+    column, row = parse_node_id(value)
+    band = DISTRICT_COLUMNS[min(2, column * 3 // COLUMNS)]
+    side = "south" if row < ROWS // 2 else "north"
+    return f"{side}-{band}"
 
 
 def build_city():
@@ -30,7 +51,7 @@ def build_city():
                 graph.add_edge(node_id(column, row), node_id(column, row + 1), SPACING_KM)
     rng = random.Random(SEED)
     shuttles = []
-    for index in range(45):
+    for index in range(FLEET_SIZE):
         shuttles.append(
             Shuttle(
                 shuttle_id=f"ev{index:02d}",
@@ -46,11 +67,54 @@ def build_city():
     return graph, shuttles, chargers, restricted, surge
 
 
+def city_profile() -> dict:
+    return {
+        "seed": SEED,
+        "columns": COLUMNS,
+        "rows": ROWS,
+        "spacing_km": SPACING_KM,
+        "nodes": COLUMNS * ROWS,
+        "fleet_size": FLEET_SIZE,
+        "districts": [f"{side}-{band}" for side in ("south", "north") for band in DISTRICT_COLUMNS],
+    }
+
+
+def charger_registry() -> ChargerRegistry:
+    _, _, chargers, _, _ = build_city()
+    return ChargerRegistry.from_nodes(chargers)
+
+
+def fleet_by_district(shuttles) -> dict:
+    counts: dict[str, int] = {}
+    for shuttle in shuttles:
+        district = district_for_node(shuttle.node_id)
+        counts[district] = counts.get(district, 0) + 1
+    return dict(sorted(counts.items()))
+
+
 def build_engine() -> DispatchEngine:
     graph, shuttles, chargers, restricted, surge = build_city()
     return DispatchEngine(graph, shuttles, chargers, restricted, surge)
 
 
+def seed_summary() -> dict:
+    graph, fleet, chargers, _, _ = build_city()
+    return {
+        "profile": city_profile(),
+        "graph": graph.summary(),
+        "fleet": fleet_report(fleet),
+        "fleet_by_district": fleet_by_district(fleet),
+        "chargers": chargers,
+    }
+
+
 if __name__ == "__main__":
-    city_graph, fleet, depot_chargers, _, _ = build_city()
-    print(f"nodes={len(city_graph.nodes)} shuttles={len(fleet)} chargers={len(depot_chargers)}")
+    summary = seed_summary()
+    print(
+        "nodes={nodes} shuttles={shuttles} chargers={chargers}".format(
+            nodes=summary["graph"]["nodes"],
+            shuttles=summary["fleet"]["shuttles"],
+            chargers=len(summary["chargers"]),
+        )
+    )
+    print(json.dumps(summary["profile"], sort_keys=True))

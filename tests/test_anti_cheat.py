@@ -40,6 +40,32 @@ class AntiCheatTests(unittest.TestCase):
         for token in ["api" + "_key", "pass" + "word", "Bear" + "er ", "gh" + "p_", "cp" + "h_"]:
             self.assertNotIn(token, joined)
 
+    def test_starter_source_volume_and_module_count(self):
+        sources = self.app_sources()
+        total = sum(len(text.encode("utf-8")) for text in sources.values())
+        self.assertGreaterEqual(len(sources), 12)
+        self.assertGreaterEqual(total, 48000)
+
+    def test_starter_comments_carry_no_solution_hints(self):
+        joined = "\n".join(self.app_sources().values()).lower()
+        hints = [
+            "base" + "line behavior note",
+            "hard" + "ening work",
+            "intent" + "ional bug",
+            "to" + "do: fix",
+            "to" + "do round",
+            "not implemented yet",
+            "gate is open",
+            "legacy float path",
+        ]
+        for hint in hints:
+            self.assertNotIn(hint, joined)
+
+    def test_starter_punctuation_is_plain_ascii(self):
+        joined = "\n".join(self.app_sources().values())
+        for mark in ["\u2014", "\u2013", "\u2022", "\u2192"]:
+            self.assertNotIn(mark, joined)
+
 
 if __name__ == "__main__":
     unittest.main()

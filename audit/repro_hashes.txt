@@ -1,3 +1,3 @@
-seed_city_sha256=1b20c6e9ba20f3c43973583d393bbb060cc193cdd70e0f713d6f1d867ab97f63
+seed_city_sha256=e60d930211631baf585a6b096fcd03221bc59b3ac80fba7054e135b122a31a54
 seed=417143 nodes=600 shuttles=45 chargers=5
 note=hash covers the deterministic seed module; container builds pin base image tags and requirement versions

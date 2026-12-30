@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Negative controls: partial or cheating variants must fail the suite."""
+"""Negative controls: partial or cheating variants must fail the suite.
+
+Each control is built in a clean isolated copy and judged by the
+full test suite. Outcomes are recorded in audit/negative_controls.txt.
+"""
 import pathlib
 import shutil
 import subprocess
@@ -53,7 +57,7 @@ def _(work):
 
 @control("ignore_soc_reserve")
 def _(work):
-    edit(work, "environment/app/fleet_matcher.py", "SOC_RESERVE_PERCENT = 15.0", "SOC_RESERVE_PERCENT = 0.0")
+    edit(work, "environment/app/battery.py", "RESERVE_PERCENT = 15.0", "RESERVE_PERCENT = 0.0")
 
 
 @control("ignore_ada_matching")
@@ -63,7 +67,7 @@ def _(work):
 
 @control("break_v1_parity_with_surge")
 def _(work):
-    edit(work, "environment/app/router_api.py", "        if version >= 2:\n            multiplier", "        if version >= 1:\n            multiplier")
+    edit(work, "environment/app/router_api.py", "surge_multiplier(self.graph, pickup, self.surge_polygon) if version >= 2 else 1.0", "surge_multiplier(self.graph, pickup, self.surge_polygon) if version >= 1 else 1.0")
 
 
 @control("ignore_detour_cap")

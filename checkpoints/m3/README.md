@@ -2,4 +2,4 @@
 
 15.0 percent SoC reserve, charger trigger and nearest charger leg.
 
-Probe m3_soc_reserve replays through audit/replay_milestones.py in a copy with a solution patch applied. Files in scope: environment/app/fleet_matcher.py, environment/app/router_api.py.
+Probe m3_soc_reserve runs through checkpoints/m3/check.py in a copy with a solution patch applied. The script prints one JSON line and exits nonzero when the milestone behaviour is absent.
