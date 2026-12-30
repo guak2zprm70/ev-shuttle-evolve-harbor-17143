@@ -181,6 +181,10 @@ class DispatchEngine:
             "charger_km": charger_km,
             "final_soc_percent": final_soc,
             "detour_ratio": ratio,
+            "pickup": pickup,
+            "dropoff": dropoff,
+            "passengers": passengers,
+            "wheelchair": bool(wheelchair),
             "pickup_zones": self.zones.names_at(self.graph, pickup),
             "receipt_id": "",
         }

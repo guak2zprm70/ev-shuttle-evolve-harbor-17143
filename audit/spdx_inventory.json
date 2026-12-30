@@ -58,8 +58,8 @@
   "copyleft_hits": [],
   "all_permissive": true,
   "starter_source_files": 27,
-  "starter_source_bytes": 100840,
-  "starter_duplicate_line_rate": 0.1938,
+  "starter_source_bytes": 100984,
+  "starter_duplicate_line_rate": 0.1952,
   "patch_similarity": 0.2301,
   "orphan_modules": [],
   "version": "v3.0.0"
