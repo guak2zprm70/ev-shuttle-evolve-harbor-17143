@@ -1,0 +1,24 @@
+diff --git a/environment/app/geofence.py b/environment/app/geofence.py
+index 53333fe..a7a8311 100644
+--- a/environment/app/geofence.py
++++ b/environment/app/geofence.py
+@@ -1,8 +1,7 @@
+ """Polygon zones for restricted streets and demand pricing areas.
+ 
+-Zone polygons use the same kilometre plane as the road graph. Street
+-segments on a zone boundary belong to the adjoining district for depot
+-reporting, while the polygon interior drives dispatch zone assignment.
++Zone polygons use the same kilometre plane as the road graph. Polygon
++boundaries count as inside for dispatch zone assignment.
+ """
+ 
+ Point = tuple[float, float]
+@@ -38,7 +37,7 @@ def point_in_polygon(point: Point, polygon: Polygon) -> bool:
+     if len(polygon) < 3:
+         return False
+     if point_on_boundary(point, polygon):
+-        return False
++        return True
+     x_value, y_value = point
+     inside = False
+     previous = polygon[-1]

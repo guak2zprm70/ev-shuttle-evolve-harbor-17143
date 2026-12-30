@@ -1,0 +1,60 @@
+# Live Docker Verification Proof (#17143 V3.0.0)
+
+- Static AST Reachability: {'pkg': 'app', 'entries': ['cli', 'http_service', 'main'], 'total_modules': 26, 'reachable_count': 26, 'orphans': []}
+- Exact Duplicate Code/SQL Files: 0
+- Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.23
+- Solve Container Isolation: True
+
+## NOP (Untouched Starter)
+- runner: live_docker_compose
+- verify_rc: 1
+- tail:
+==========
+FAIL: test_v2_surge_multiplies_fare (test_outputs.VersionParityTests.test_v2_surge_multiplies_fare)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/tests/test_outputs.py", line 98, in test_v2_surge_multiplies_fare
+    self.assertEqual(result["surge_multiplier"], 1.5)
+AssertionError: 1.0 != 1.5
+
+----------------------------------------------------------------------
+Ran 100 tests in 1.523s
+
+FAILED (failures=13)
+
+## Oracle Reference Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- live_pg_proof:
+10
+19
+- live_redis_proof:
+2
+total_commands_processed:34
+keyspace_hits:7
+keyspace_misses:0
+- tail:
+a (test_outputs.VersionParityTests.test_v1_fare_formula) ... ok
+test_v1_ignores_geofence_and_surge (test_outputs.VersionParityTests.test_v1_ignores_geofence_and_surge) ... ok
+test_v2_detours_around_restricted_polygon (test_outputs.VersionParityTests.test_v2_detours_around_restricted_polygon) ... ok
+test_v2_surge_multiplies_fare (test_outputs.VersionParityTests.test_v2_surge_multiplies_fare) ... ok
+
+----------------------------------------------------------------------
+Ran 100 tests in 1.759s
+
+OK
+
+## Alternative Independent Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- tail:
+a (test_outputs.VersionParityTests.test_v1_fare_formula) ... ok
+test_v1_ignores_geofence_and_surge (test_outputs.VersionParityTests.test_v1_ignores_geofence_and_surge) ... ok
+test_v2_detours_around_restricted_polygon (test_outputs.VersionParityTests.test_v2_detours_around_restricted_polygon) ... ok
+test_v2_surge_multiplies_fare (test_outputs.VersionParityTests.test_v2_surge_multiplies_fare) ... ok
+
+----------------------------------------------------------------------
+Ran 100 tests in 1.805s
+
+OK
