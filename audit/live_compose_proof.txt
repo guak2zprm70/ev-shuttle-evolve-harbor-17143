@@ -10,7 +10,13 @@
 - runner: live_docker_compose
 - verify_rc: 1
 - tail:
-==========
+      ^
+
++ ['a', 'd', 'c']
+?        ^
+
+
+======================================================================
 FAIL: test_v2_surge_multiplies_fare (test_outputs.VersionParityTests.test_v2_surge_multiplies_fare)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
@@ -19,7 +25,7 @@ Traceback (most recent call last):
 AssertionError: 1.0 != 1.5
 
 ----------------------------------------------------------------------
-Ran 100 tests in 1.523s
+Ran 100 tests in 2.009s
 
 FAILED (failures=13)
 
@@ -31,17 +37,18 @@ FAILED (failures=13)
 19
 - live_redis_proof:
 2
-total_commands_processed:34
+total_commands_processed:44
 keyspace_hits:7
 keyspace_misses:0
 - tail:
-a (test_outputs.VersionParityTests.test_v1_fare_formula) ... ok
+utputs.VersionParityTests.test_nearest_shuttle_wins_and_tie_breaks_by_id) ... ok
+test_v1_fare_formula (test_outputs.VersionParityTests.test_v1_fare_formula) ... ok
 test_v1_ignores_geofence_and_surge (test_outputs.VersionParityTests.test_v1_ignores_geofence_and_surge) ... ok
 test_v2_detours_around_restricted_polygon (test_outputs.VersionParityTests.test_v2_detours_around_restricted_polygon) ... ok
 test_v2_surge_multiplies_fare (test_outputs.VersionParityTests.test_v2_surge_multiplies_fare) ... ok
 
 ----------------------------------------------------------------------
-Ran 100 tests in 1.759s
+Ran 100 tests in 2.510s
 
 OK
 
@@ -49,12 +56,13 @@ OK
 - runner: live_docker_compose
 - verify_rc: 0
 - tail:
-a (test_outputs.VersionParityTests.test_v1_fare_formula) ... ok
+utputs.VersionParityTests.test_nearest_shuttle_wins_and_tie_breaks_by_id) ... ok
+test_v1_fare_formula (test_outputs.VersionParityTests.test_v1_fare_formula) ... ok
 test_v1_ignores_geofence_and_surge (test_outputs.VersionParityTests.test_v1_ignores_geofence_and_surge) ... ok
 test_v2_detours_around_restricted_polygon (test_outputs.VersionParityTests.test_v2_detours_around_restricted_polygon) ... ok
 test_v2_surge_multiplies_fare (test_outputs.VersionParityTests.test_v2_surge_multiplies_fare) ... ok
 
 ----------------------------------------------------------------------
-Ran 100 tests in 1.805s
+Ran 100 tests in 2.392s
 
 OK
