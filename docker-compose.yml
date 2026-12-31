@@ -47,6 +47,8 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: "8080"
       SHUTTLE_ENVIRONMENT_NAME: lab
+    volumes:
+      - ./environment:/workspace/environment:ro
     depends_on:
       db:
         condition: service_healthy
